@@ -1,0 +1,14 @@
+.gradle/
+**/build/
+server/chess_server
+local.properties
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+*.hprof
+.externalNativeBuild/
+.cxx/
+__pycache__/
+*.py[cod]

@@ -1,0 +1,99 @@
+plugins {
+    id "com.android.application"
+}
+
+def signingValue = { String name ->
+    providers.gradleProperty(name).orNull ?: System.getenv(name)
+}
+
+def releaseStoreFile = signingValue("KNIGHTFORGE_STORE_FILE")
+def releaseStorePassword = signingValue("KNIGHTFORGE_STORE_PASSWORD")
+def releaseKeyAlias = signingValue("KNIGHTFORGE_KEY_ALIAS")
+def releaseKeyPassword = signingValue("KNIGHTFORGE_KEY_PASSWORD")
+def releaseSigningValues = [releaseStoreFile, releaseStorePassword,
+                            releaseKeyAlias, releaseKeyPassword]
+def releaseSigningConfigured = releaseSigningValues.every {
+    it != null && !it.toString().trim().isEmpty()
+}
+def releaseSigningPartiallyConfigured = releaseSigningValues.any {
+    it != null && !it.toString().trim().isEmpty()
+} && !releaseSigningConfigured
+
+if (releaseSigningPartiallyConfigured) {
+    throw new GradleException(
+        "Release signing is incomplete. Configure all KNIGHTFORGE_* signing values, " +
+        "or remove them to build an unsigned release artifact."
+    )
+}
+
+android {
+    namespace "com.ultrahacker.kightforge"
+    compileSdk 35
+    ndkVersion "27.0.12077973"
+
+    defaultConfig {
+        applicationId "com.ultrahacker.kightforge"
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=none"
+            }
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (releaseSigningConfigured) {
+                storeFile rootProject.file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            jniDebuggable true
+        }
+        release {
+            debuggable false
+            jniDebuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
+            ndk {
+                debugSymbolLevel "NONE"
+            }
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig false
+    }
+}
