@@ -1807,8 +1807,8 @@ void android_main(struct android_app *app) {
         int events = 0;
         struct android_poll_source *source = NULL;
         const int timeout = state.animating ? 0 : -1;
-        const int poll_result = ALooper_pollAll(timeout, NULL, &events,
-                                                (void **)&source);
+        const int poll_result = ALooper_pollOnce(timeout, NULL, &events,
+                                                 (void **)&source);
         if (poll_result >= 0 && source != NULL) {
             source->process(app, source);
         }
