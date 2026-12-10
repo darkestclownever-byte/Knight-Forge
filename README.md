@@ -2,7 +2,7 @@
 
 Android chess client and a self-hostable multiplayer service. The **rules engine, 3D renderer and authoritative match server are C**. A small Java bridge uses Android's built-in `HttpsURLConnection` for certificate-validated HTTPS; game rules are not implemented in Java.
 
-**Android application ID:** `com.ultrahacker.kightforge`
+**Android application ID:** `com.ultrahacker.knightforge`
 
 ## Online play
 
