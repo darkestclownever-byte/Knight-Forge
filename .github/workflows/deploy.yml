@@ -1,0 +1,160 @@
+# Automatic VPS deployment for the C backend.
+# Required repository secrets: DEPLOY_HOST, DEPLOY_USER,
+# DEPLOY_SSH_PRIVATE_KEY, DEPLOY_KNOWN_HOSTS. Optional: DEPLOY_SSH_PORT (22 by default).
+# The remote deploy user must be able to run Docker. Optional TURN settings can live in
+# /etc/knightforge/knightforge.env on the VPS.
+name: Deploy Knight Forge server
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'server/**'
+      - 'app/src/main/cpp/chess_engine.c'
+      - 'app/src/main/cpp/chess_engine.h'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knightforge-server-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, smoke-test, and deploy backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE_TAG: knightforge-server:${{ github.sha }}
+      ARCHIVE_NAME: knightforge-server-${{ github.sha }}.tar.gz
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate deployment secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_PRIVATE_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Configure the $name repository secret before deploying."
+              exit 1
+            fi
+          done
+          if [[ ! "$DEPLOY_SSH_PORT" =~ ^[0-9]+$ ]]; then
+            echo '::error::DEPLOY_SSH_PORT must be a valid TCP port number.'
+            exit 1
+          fi
+
+      - name: Build backend container
+        run: docker build --pull --file server/Dockerfile --tag "$IMAGE_TAG" .
+
+      - name: Smoke-test backend container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name knightforge-smoke \
+            --publish 127.0.0.1:18080:8080 "$IMAGE_TAG"
+          cleanup() {
+            docker rm --force knightforge-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then
+              echo 'Backend health check passed.'
+              exit 0
+            fi
+            sleep 1
+          done
+
+          docker logs knightforge-smoke
+          echo '::error::Backend did not become healthy within 30 seconds.'
+          exit 1
+
+      - name: Prepare SSH credentials
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$HOME/.ssh/knightforge_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/knightforge_deploy" "$HOME/.ssh/known_hosts"
+
+      - name: Export image archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker save "$IMAGE_TAG" | gzip -1 > "$RUNNER_TEMP/$ARCHIVE_NAME"
+
+      - name: Copy image to VPS
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          scp \
+            -i "$HOME/.ssh/knightforge_deploy" \
+            -P "$DEPLOY_SSH_PORT" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$RUNNER_TEMP/$ARCHIVE_NAME" \
+            "$DEPLOY_USER@$DEPLOY_HOST:/tmp/$ARCHIVE_NAME"
+
+      - name: Deploy container on VPS
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh \
+            -i "$HOME/.ssh/knightforge_deploy" \
+            -p "$DEPLOY_SSH_PORT" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- '$IMAGE_TAG' '$ARCHIVE_NAME'" <<'REMOTE_SCRIPT'
+          set -euo pipefail
+          image_tag="$1"
+          archive_name="$2"
+          archive_path="/tmp/$archive_name"
+          container_name=knightforge-server
+
+          cleanup_archive() {
+            rm -f "$archive_path"
+          }
+          trap cleanup_archive EXIT
+
+          docker load --input "$archive_path"
+
+          env_args=()
+          if [[ -f /etc/knightforge/knightforge.env ]]; then
+            env_args+=(--env-file /etc/knightforge/knightforge.env)
+          fi
+
+          docker rm --force "$container_name" >/dev/null 2>&1 || true
+          docker run --detach \
+            --restart unless-stopped \
+            --name "$container_name" \
+            --publish 127.0.0.1:8080:8080 \
+            --volume knightforge-data:/var/lib/knightforge \
+            "${env_args[@]}" \
+            "$image_tag"
+          REMOTE_SCRIPT
