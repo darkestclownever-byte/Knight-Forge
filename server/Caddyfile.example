@@ -1,0 +1,5 @@
+# Replace chess.example.com with a domain whose DNS points at this host.
+chess.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8080
+}
