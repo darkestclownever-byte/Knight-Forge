@@ -1,6 +1,7 @@
 .gradle/
 **/build/
 server/chess_server
+knightforge.sqlite3*
 local.properties
 *.apk
 *.aab

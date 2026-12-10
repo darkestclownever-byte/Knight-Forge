@@ -1,6 +1,7 @@
 #include "chess_engine.h"
 
 #include <limits.h>
+#include <stdio.h>
 #include <string.h>
 
 #define PIECE_SIDE(piece) ((piece) > 0 ? CHESS_WHITE : CHESS_BLACK)
@@ -466,6 +467,279 @@ void chess_position_init(ChessPosition *position) {
     position->en_passant_square = -1;
     position->halfmove_clock = 0;
     position->fullmove_number = 1;
+}
+
+static bool fen_next_field(const char **cursor, char *field, size_t capacity) {
+    if (cursor == NULL || *cursor == NULL || field == NULL || capacity == 0u) {
+        return false;
+    }
+    while (**cursor == ' ') {
+        ++*cursor;
+    }
+    if (**cursor == '\0') {
+        return false;
+    }
+    size_t length = 0u;
+    while (**cursor != '\0' && **cursor != ' ') {
+        if (length + 1u >= capacity) {
+            return false;
+        }
+        field[length++] = **cursor;
+        ++*cursor;
+    }
+    field[length] = '\0';
+    return length > 0u;
+}
+
+static bool fen_parse_decimal(const char *text, int minimum, int maximum,
+                              int *value) {
+    if (text == NULL || *text == '\0' || value == NULL ||
+        minimum < 0 || maximum < minimum) {
+        return false;
+    }
+    int parsed = 0;
+    for (const char *cursor = text; *cursor != '\0'; ++cursor) {
+        if (*cursor < '0' || *cursor > '9') {
+            return false;
+        }
+        const int digit = *cursor - '0';
+        if (parsed > (maximum - digit) / 10) {
+            return false;
+        }
+        parsed = parsed * 10 + digit;
+    }
+    if (parsed < minimum || parsed > maximum) {
+        return false;
+    }
+    *value = parsed;
+    return true;
+}
+
+static int fen_piece_from_char(char value) {
+    int type = CHESS_EMPTY;
+    switch (value) {
+        case 'P': case 'p': type = CHESS_PAWN; break;
+        case 'N': case 'n': type = CHESS_KNIGHT; break;
+        case 'B': case 'b': type = CHESS_BISHOP; break;
+        case 'R': case 'r': type = CHESS_ROOK; break;
+        case 'Q': case 'q': type = CHESS_QUEEN; break;
+        case 'K': case 'k': type = CHESS_KING; break;
+        default: return CHESS_EMPTY;
+    }
+    return value >= 'A' && value <= 'Z' ? type : -type;
+}
+
+bool chess_position_from_fen(const char *fen, ChessPosition *position) {
+    if (fen == NULL || position == NULL) {
+        return false;
+    }
+    char fields[6][128];
+    const char *cursor = fen;
+    for (size_t i = 0u; i < sizeof(fields) / sizeof(fields[0]); ++i) {
+        if (!fen_next_field(&cursor, fields[i], sizeof(fields[i]))) {
+            return false;
+        }
+    }
+    while (*cursor == ' ') {
+        ++cursor;
+    }
+    if (*cursor != '\0') {
+        return false;
+    }
+
+    ChessPosition parsed;
+    memset(&parsed, 0, sizeof(parsed));
+    parsed.en_passant_square = -1;
+    parsed.fullmove_number = 1u;
+
+    int rank = 7;
+    int file = 0;
+    for (const char *square = fields[0]; *square != '\0'; ++square) {
+        if (*square == '/') {
+            if (file != 8 || rank <= 0) {
+                return false;
+            }
+            --rank;
+            file = 0;
+        } else if (*square >= '1' && *square <= '8') {
+            file += *square - '0';
+            if (file > 8) {
+                return false;
+            }
+        } else {
+            const int piece = fen_piece_from_char(*square);
+            if (piece == CHESS_EMPTY || file >= 8 || rank < 0) {
+                return false;
+            }
+            parsed.board[rank * 8 + file] = (int8_t)piece;
+            ++file;
+        }
+    }
+    if (rank != 0 || file != 8) {
+        return false;
+    }
+
+    if (strcmp(fields[1], "w") == 0) {
+        parsed.side_to_move = CHESS_WHITE;
+    } else if (strcmp(fields[1], "b") == 0) {
+        parsed.side_to_move = CHESS_BLACK;
+    } else {
+        return false;
+    }
+
+    if (strcmp(fields[2], "-") != 0) {
+        for (const char *right = fields[2]; *right != '\0'; ++right) {
+            uint8_t bit = 0u;
+            switch (*right) {
+                case 'K': bit = CHESS_CASTLE_WHITE_KING; break;
+                case 'Q': bit = CHESS_CASTLE_WHITE_QUEEN; break;
+                case 'k': bit = CHESS_CASTLE_BLACK_KING; break;
+                case 'q': bit = CHESS_CASTLE_BLACK_QUEEN; break;
+                default: return false;
+            }
+            if ((parsed.castling_rights & bit) != 0u) {
+                return false;
+            }
+            parsed.castling_rights |= bit;
+        }
+    }
+
+    if (strcmp(fields[3], "-") != 0) {
+        if (strlen(fields[3]) != 2u || fields[3][0] < 'a' || fields[3][0] > 'h' ||
+            (fields[3][1] != '3' && fields[3][1] != '6')) {
+            return false;
+        }
+        parsed.en_passant_square = (int8_t)((fields[3][1] - '1') * 8 +
+                                             fields[3][0] - 'a');
+    }
+
+    int halfmove = 0;
+    int fullmove = 0;
+    if (!fen_parse_decimal(fields[4], 0, UINT16_MAX, &halfmove) ||
+        !fen_parse_decimal(fields[5], 1, UINT16_MAX, &fullmove)) {
+        return false;
+    }
+    parsed.halfmove_clock = (uint16_t)halfmove;
+    parsed.fullmove_number = (uint16_t)fullmove;
+
+    int white_kings = 0;
+    int black_kings = 0;
+    for (int square = 0; square < CHESS_BOARD_SQUARES; ++square) {
+        if (parsed.board[square] == CHESS_KING) {
+            ++white_kings;
+        } else if (parsed.board[square] == -CHESS_KING) {
+            ++black_kings;
+        }
+    }
+    if (white_kings != 1 || black_kings != 1) {
+        return false;
+    }
+    *position = parsed;
+    return true;
+}
+
+bool chess_position_to_fen(const ChessPosition *position, char *fen,
+                           size_t capacity) {
+    if (position == NULL || fen == NULL || capacity == 0u ||
+        (position->side_to_move != CHESS_WHITE &&
+         position->side_to_move != CHESS_BLACK) ||
+        position->en_passant_square < -1 ||
+        position->en_passant_square >= CHESS_BOARD_SQUARES) {
+        return false;
+    }
+    static const char pieces[] = " PNBRQK";
+    size_t used = 0u;
+    for (int rank = 7; rank >= 0; --rank) {
+        int empty = 0;
+        for (int file = 0; file < 8; ++file) {
+            const int piece = position->board[rank * 8 + file];
+            if (piece == CHESS_EMPTY) {
+                ++empty;
+                continue;
+            }
+            if (piece < -CHESS_KING || piece > CHESS_KING) {
+                return false;
+            }
+            if (empty > 0) {
+                if (used + 1u >= capacity) {
+                    return false;
+                }
+                fen[used++] = (char)('0' + empty);
+                empty = 0;
+            }
+            char symbol = pieces[piece < 0 ? -piece : piece];
+            if (piece < 0) {
+                symbol = (char)(symbol + ('a' - 'A'));
+            }
+            if (used + 1u >= capacity) {
+                return false;
+            }
+            fen[used++] = symbol;
+        }
+        if (empty > 0) {
+            if (used + 1u >= capacity) {
+                return false;
+            }
+            fen[used++] = (char)('0' + empty);
+        }
+        if (rank > 0) {
+            if (used + 1u >= capacity) {
+                return false;
+            }
+            fen[used++] = '/';
+        }
+    }
+    const char *side = position->side_to_move == CHESS_WHITE ? "w" : "b";
+    if (used + 3u >= capacity) {
+        return false;
+    }
+    fen[used++] = ' ';
+    fen[used++] = side[0];
+    fen[used++] = ' ';
+    if (position->castling_rights == 0u) {
+        fen[used++] = '-';
+    } else {
+        if ((position->castling_rights & CHESS_CASTLE_WHITE_KING) != 0u) {
+            if (used + 1u >= capacity) return false;
+            fen[used++] = 'K';
+        }
+        if ((position->castling_rights & CHESS_CASTLE_WHITE_QUEEN) != 0u) {
+            if (used + 1u >= capacity) return false;
+            fen[used++] = 'Q';
+        }
+        if ((position->castling_rights & CHESS_CASTLE_BLACK_KING) != 0u) {
+            if (used + 1u >= capacity) return false;
+            fen[used++] = 'k';
+        }
+        if ((position->castling_rights & CHESS_CASTLE_BLACK_QUEEN) != 0u) {
+            if (used + 1u >= capacity) return false;
+            fen[used++] = 'q';
+        }
+    }
+    if (used + 1u >= capacity) {
+        return false;
+    }
+    fen[used++] = ' ';
+    if (position->en_passant_square < 0) {
+        if (used + 1u >= capacity) {
+            return false;
+        }
+        fen[used++] = '-';
+    } else {
+        if (used + 2u >= capacity) {
+            return false;
+        }
+        fen[used++] = (char)('a' + (position->en_passant_square & 7));
+        fen[used++] = (char)('1' + (position->en_passant_square >> 3));
+    }
+    const int result = snprintf(fen + used, capacity - used, " %u %u",
+                                (unsigned)position->halfmove_clock,
+                                (unsigned)position->fullmove_number);
+    if (result < 0 || (size_t)result >= capacity - used) {
+        fen[0] = '\0';
+        return false;
+    }
+    return true;
 }
 
 int chess_generate_legal_moves(const ChessPosition *position,

@@ -1,6 +1,15 @@
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
 plugins {
     id "com.android.application"
 }
+
+def stockfishNetworkName = "nn-1a298aa575a0.nnue"
+def stockfishNetworkSha256 = "1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2"
+def stockfishNetworkSize = 98511183L
+def stockfishAssetDirectory = layout.buildDirectory.dir("generated/stockfishAssets")
+def stockfishNetworkFile = stockfishAssetDirectory.map { it.file(stockfishNetworkName) }
 
 def signingValue = { String name ->
     providers.gradleProperty(name).orNull ?: System.getenv(name)
@@ -28,6 +37,16 @@ if (releaseSigningPartiallyConfigured) {
 
 android {
     namespace "com.ultrahacker.kightforge"
+
+    sourceSets {
+        main {
+            assets.srcDir(stockfishAssetDirectory)
+        }
+    }
+
+    androidResources {
+        noCompress += "nnue"
+    }
     compileSdk 35
     ndkVersion "27.0.12077973"
 
@@ -44,7 +63,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments "-DANDROID_STL=none"
+                arguments "-DANDROID_STL=c++_static"
             }
         }
     }
@@ -96,4 +115,76 @@ android {
     buildFeatures {
         buildConfig false
     }
+}
+
+tasks.register("fetchStockfishNetwork") {
+    inputs.property("sha256", stockfishNetworkSha256)
+    outputs.file(stockfishNetworkFile)
+    outputs.upToDateWhen { false }
+    doLast {
+        File target = stockfishNetworkFile.get().asFile
+        target.parentFile.mkdirs()
+        if (target.isFile() && target.length() == stockfishNetworkSize) {
+            MessageDigest existingDigest = MessageDigest.getInstance("SHA-256")
+            target.withInputStream { input ->
+                byte[] buffer = new byte[1024 * 1024]
+                int count
+                while ((count = input.read(buffer)) != -1) {
+                    existingDigest.update(buffer, 0, count)
+                }
+            }
+            String existingSha256 = existingDigest.digest().collect {
+                String.format("%02x", it & 0xff)
+            }.join()
+            if (existingSha256 == stockfishNetworkSha256) {
+                return
+            }
+        }
+
+        File temporary = new File(target.parentFile, target.name + ".download")
+        temporary.delete()
+        URL networkUrl = new URL(
+                "https://media.githubusercontent.com/media/official-stockfish/networks/master/" +
+                stockfishNetworkName)
+        URLConnection connection = networkUrl.openConnection()
+        connection.connectTimeout = 15000
+        connection.readTimeout = 120000
+        connection.setRequestProperty("User-Agent", "KnightForge-Android-build")
+        MessageDigest digest = MessageDigest.getInstance("SHA-256")
+        long bytesWritten = 0L
+        InputStream input = connection.getInputStream()
+        FileOutputStream output = new FileOutputStream(temporary)
+        try {
+            byte[] buffer = new byte[1024 * 1024]
+            int count
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count)
+                digest.update(buffer, 0, count)
+                bytesWritten += count
+            }
+        } finally {
+            input.close()
+            output.close()
+        }
+        String downloadedSha256 = digest.digest().collect {
+            String.format("%02x", it & 0xff)
+        }.join()
+        if (bytesWritten != stockfishNetworkSize ||
+                downloadedSha256 != stockfishNetworkSha256) {
+            temporary.delete()
+            throw new GradleException(
+                    "Stockfish NNUE download failed verification " +
+                    "(bytes=${bytesWritten}, sha256=${downloadedSha256}).")
+        }
+        java.nio.file.Files.move(temporary.toPath(), target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("fetchStockfishNetwork")
+}
+
+dependencies {
+    implementation 'io.getstream:stream-webrtc-android:1.3.10'
 }

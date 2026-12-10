@@ -995,19 +995,61 @@ static void get_status_text(const GameViewState *state,
                             char *detail, size_t detail_capacity) {
     if (state == NULL || state->position == NULL) {
         (void)snprintf(headline, headline_capacity, "%s", "KNIGHT FORGE");
-        (void)snprintf(detail, detail_capacity, "%s", "ONLINE CHESS");
+        (void)snprintf(detail, detail_capacity, "%s", "CHESS ON YOUR DEVICE");
         return;
     }
     const int side_to_move = state->position->side_to_move;
+    if (state->menu_screen == VIEW_SCREEN_MAIN) {
+        (void)snprintf(headline, headline_capacity, "%s", "KNIGHT FORGE");
+        if (state->account_username[0] != '\0') {
+            (void)snprintf(detail, detail_capacity, "SIGNED IN: %.24s",
+                           state->account_username);
+        } else {
+            (void)snprintf(detail, detail_capacity, "%s",
+                           "LOCAL BOTS / DAILY PUZZLES");
+        }
+        return;
+    }
+    if (state->menu_screen == VIEW_SCREEN_BOT_LEVELS && !state->bot_game) {
+        (void)snprintf(headline, headline_capacity, "%s", "STOCKFISH BOT LEVELS");
+        (void)snprintf(detail, detail_capacity, "%s",
+                       state->bot_ready ? "UCI ELO: 1320 TO 3190"
+                           : (state->bot_failed ? "STOCKFISH UNAVAILABLE"
+                                                : "ENGINE PREPARING"));
+        return;
+    }
+    if (state->menu_screen == VIEW_SCREEN_PUZZLES && !state->puzzle_game) {
+        if (state->online_state == ONLINE_CONNECTING) {
+            (void)snprintf(headline, headline_capacity, "%s", "LOADING PUZZLES");
+        } else {
+            (void)snprintf(headline, headline_capacity, "%s", "DAILY PUZZLES");
+        }
+        if (state->account_username[0] != '\0') {
+            (void)snprintf(detail, detail_capacity, "SOLVES TODAY: %d / %d",
+                           state->puzzles_used, state->puzzles_limit);
+        } else {
+            (void)snprintf(detail, detail_capacity, "%s",
+                           state->message[0] != '\0'
+                               ? state->message : "SIGN IN REQUIRED");
+        }
+        return;
+    }
     switch (state->online_state) {
         case ONLINE_LOBBY:
-            (void)snprintf(headline, headline_capacity, "%s", "ONLINE CHESS");
-            (void)snprintf(detail, detail_capacity, "%s",
-                           state->server_url[0] == '\0'
-                               ? "SET HTTPS SERVER URL" : "CREATE OR JOIN A GAME");
+            if (state->menu_screen == VIEW_SCREEN_ONLINE) {
+                (void)snprintf(headline, headline_capacity, "%s", "ONLINE CHESS");
+                (void)snprintf(detail, detail_capacity, "%s",
+                               state->server_url[0] == '\0'
+                                   ? "SET HTTPS SERVER URL" : "CREATE OR JOIN A GAME");
+            } else {
+                (void)snprintf(headline, headline_capacity, "%s", "KNIGHT FORGE");
+                (void)snprintf(detail, detail_capacity, "%s", "CHOOSE A GAME MODE");
+            }
             return;
         case ONLINE_CONNECTING:
-            (void)snprintf(headline, headline_capacity, "%s", "CONNECTING TO SERVER");
+            (void)snprintf(headline, headline_capacity, "%s",
+                           state->menu_screen == VIEW_SCREEN_PUZZLES
+                               ? "LOADING DAILY PUZZLE" : "CONNECTING TO SERVER");
             (void)snprintf(detail, detail_capacity, "%s",
                            state->message[0] != '\0'
                                ? state->message : "PLEASE WAIT");
@@ -1018,12 +1060,56 @@ static void get_status_text(const GameViewState *state,
                            state->room_code[0] != '\0' ? state->room_code : "--------");
             return;
         case ONLINE_ERROR:
-            (void)snprintf(headline, headline_capacity, "%s", "SERVER CONNECTION");
+            (void)snprintf(headline, headline_capacity, "%s",
+                           state->menu_screen == VIEW_SCREEN_PUZZLES
+                               ? "PUZZLE ACCOUNT" : "SERVER CONNECTION");
             (void)snprintf(detail, detail_capacity, "%s",
                            state->message[0] != '\0'
                                ? state->message : "CHECK SERVER SETTINGS");
             return;
         case ONLINE_ACTIVE:
+            if (state->bot_game) {
+                if (state->status == CHESS_STATUS_CHECKMATE ||
+                    state->status == CHESS_STATUS_STALEMATE ||
+                    state->status == CHESS_STATUS_DRAW_FIFTY_MOVE ||
+                    state->status == CHESS_STATUS_DRAW_MATERIAL) {
+                    if (state->result == 2) {
+                        (void)snprintf(headline, headline_capacity, "%s", "DRAW");
+                    } else {
+                        (void)snprintf(headline, headline_capacity, "%s",
+                                       state->result == state->local_side
+                                           ? "YOU WIN" : "YOU LOSE");
+                    }
+                } else if (state->bot_thinking) {
+                    (void)snprintf(headline, headline_capacity, "%s", "STOCKFISH THINKING");
+                } else if (state->status == CHESS_STATUS_CHECK) {
+                    (void)snprintf(headline, headline_capacity, "%s",
+                                   side_to_move == state->local_side
+                                       ? "YOUR KING IN CHECK" : "BOT KING IN CHECK");
+                } else {
+                    (void)snprintf(headline, headline_capacity, "%s",
+                                   side_to_move == state->local_side
+                                       ? "YOUR TURN" : "STOCKFISH TURN");
+                }
+                (void)snprintf(detail, detail_capacity, "STOCKFISH %d UCI ELO",
+                               state->bot_elo);
+                return;
+            }
+            if (state->puzzle_game) {
+                if (state->puzzle_solved) {
+                    (void)snprintf(headline, headline_capacity, "%s", "PUZZLE SOLVED");
+                } else if (state->move_pending) {
+                    (void)snprintf(headline, headline_capacity, "%s", "CHECKING MOVE");
+                } else if (state->status == CHESS_STATUS_CHECK) {
+                    (void)snprintf(headline, headline_capacity, "%s", "FIND THE TACTIC");
+                } else {
+                    (void)snprintf(headline, headline_capacity, "PUZZLE RATING %d",
+                                   state->puzzle_rating);
+                }
+                (void)snprintf(detail, detail_capacity, "SOLVES TODAY: %d / %d",
+                               state->puzzles_used, state->puzzles_limit);
+                return;
+            }
             if (state->repetition_draw) {
                 (void)snprintf(headline, headline_capacity, "%s", "DRAW BY REPETITION");
                 (void)snprintf(detail, detail_capacity, "ROOM: %.8s", state->room_code);
@@ -1073,7 +1159,15 @@ static void get_status_text(const GameViewState *state,
             } else {
                 (void)snprintf(headline, headline_capacity, "%s", "GAME FINISHED");
             }
-            (void)snprintf(detail, detail_capacity, "ROOM: %.8s", state->room_code);
+            if (state->bot_game) {
+                (void)snprintf(detail, detail_capacity, "STOCKFISH %d UCI ELO",
+                               state->bot_elo);
+            } else if (state->puzzle_game) {
+                (void)snprintf(detail, detail_capacity, "SOLVES TODAY: %d / %d",
+                               state->puzzles_used, state->puzzles_limit);
+            } else {
+                (void)snprintf(detail, detail_capacity, "ROOM: %.8s", state->room_code);
+            }
             return;
         default:
             break;
@@ -1105,7 +1199,15 @@ static void draw_ui(const GameViewState *state, int width, int height,
     ui_add_rect(0.0f, (float)height - 97.0f, (float)width, 1.5f, panel_border);
     ui_text("KNIGHT FORGE", margin, (float)height - 49.0f,
             title_unit, title_white);
-    ui_text("3D CHESS  /  NATIVE C", margin, (float)height - 73.0f,
+    const char *subtitle = "LOCAL BOTS / ONLINE CHESS";
+    if (state != NULL && state->bot_game) {
+        subtitle = "STOCKFISH ON DEVICE";
+    } else if (state != NULL && state->puzzle_game) {
+        subtitle = "TACTICS / DAILY PUZZLES";
+    } else if (state != NULL && state->menu_screen == VIEW_SCREEN_ONLINE) {
+        subtitle = "PRIVATE ROOMS / QUICK MATCH";
+    }
+    ui_text(subtitle, margin, (float)height - 73.0f,
             subtitle_unit, subtitle_color);
     ui_add_rect((float)width - margin - 46.0f,
                 (float)height - 54.0f, 46.0f, 2.0f, gold);
@@ -1128,36 +1230,47 @@ static void draw_ui(const GameViewState *state, int width, int height,
 
     const float board_bottom = (float)square_view_y;
     const float hint_y = fmaxf(142.0f, board_bottom - 32.0f);
-    const char *hint = "SET HTTPS SERVER BEFORE PLAYING";
+    const char *hint = "CHOOSE A GAME MODE ABOVE";
+    const int screen = state != NULL ? state->menu_screen : VIEW_SCREEN_MAIN;
     if (state != NULL) {
-        switch (state->online_state) {
-            case ONLINE_LOBBY:
-                hint = state->server_url[0] == '\0'
-                    ? "SET HTTPS SERVER BEFORE PLAYING"
-                    : "CREATE A ROOM OR FIND AN OPPONENT";
-                break;
-            case ONLINE_CONNECTING:
-                hint = "CONTACTING THE ONLINE SERVER";
-                break;
-            case ONLINE_WAITING:
-                hint = "SHARE THE ROOM CODE WITH A FRIEND";
-                break;
-            case ONLINE_ACTIVE:
-                hint = state->move_pending
-                    ? "WAIT FOR SERVER CONFIRMATION"
-                    : (state->position != NULL &&
-                       state->position->side_to_move == state->local_side
-                           ? "TAP PIECE THEN A LEGAL SQUARE"
-                           : "WAIT FOR THE OTHER PLAYER");
-                break;
-            case ONLINE_FINISHED:
-                hint = "LEAVE TO RETURN TO ONLINE MENU";
-                break;
-            case ONLINE_ERROR:
-                hint = "CHECK HTTPS URL OR TRY AGAIN";
-                break;
-            default:
-                break;
+        if (state->bot_game) {
+            hint = state->bot_thinking
+                ? "STOCKFISH SEARCHES LOCALLY ON DEVICE"
+                : (state->bot_ready ? "TAP A PIECE THEN A LEGAL SQUARE"
+                                    : "WAITING FOR ENGINE SETUP");
+        } else if (state->puzzle_game) {
+            hint = state->puzzle_solved
+                ? "TAP NEXT FOR ANOTHER DAILY PUZZLE"
+                : (state->move_pending ? "SERVER IS CHECKING YOUR MOVE"
+                                       : "FIND THE BEST TACTICAL MOVE");
+        } else if (screen == VIEW_SCREEN_BOT_LEVELS) {
+            hint = state->bot_failed
+                ? "STOCKFISH UNAVAILABLE - RESTART APP"
+                : "STOCKFISH UCI ELO SETTINGS - DEVICE SPEED VARIES";
+        } else if (screen == VIEW_SCREEN_PUZZLES) {
+            hint = state->message[0] != '\0'
+                ? state->message : "SIGN IN FOR THREE FREE SOLVES EACH DAY";
+        } else if (screen == VIEW_SCREEN_ONLINE) {
+            switch (state->online_state) {
+                case ONLINE_CONNECTING: hint = "CONTACTING THE ONLINE SERVER"; break;
+                case ONLINE_WAITING: hint = "SHARE THE ROOM CODE WITH A FRIEND"; break;
+                case ONLINE_ACTIVE:
+                    hint = state->move_pending
+                        ? "WAIT FOR SERVER CONFIRMATION"
+                        : (state->position != NULL &&
+                           state->position->side_to_move == state->local_side
+                            ? "TAP PIECE THEN A LEGAL SQUARE"
+                            : "WAIT FOR THE OTHER PLAYER");
+                    break;
+                case ONLINE_FINISHED: hint = "LEAVE TO RETURN TO THE MENU"; break;
+                case ONLINE_ERROR: hint = "CHECK HTTPS URL OR TRY AGAIN"; break;
+                case ONLINE_LOBBY:
+                default:
+                    hint = state->server_url[0] == '\0'
+                        ? "SET HTTPS SERVER BEFORE PLAYING"
+                        : "CREATE A ROOM OR FIND AN OPPONENT";
+                    break;
+            }
         }
         if (state->pending_promotion) {
             hint = "CHOOSE YOUR PROMOTION PIECE";
@@ -1170,28 +1283,112 @@ static void draw_ui(const GameViewState *state, int width, int height,
         fmaxf(1.0f, (float)strlen(hint) * 6.0f));
     ui_centered_text(hint, center_x, hint_y, hint_unit, hint_color);
 
-    const bool lobby = state == NULL || state->online_state == ONLINE_LOBBY ||
-                       state->online_state == ONLINE_ERROR;
-    const bool waiting = state != NULL &&
-        (state->online_state == ONLINE_CONNECTING ||
-         state->online_state == ONLINE_WAITING);
     const float button_y = 29.0f;
     const float button_height = 47.0f;
+    const float second_row_y = 84.0f;
+    const float second_row_height = 36.0f;
     const float gap = 8.0f;
     const float button_width = ((float)width - 2.0f * margin - 2.0f * gap) / 3.0f;
-    const char *button_one = lobby ? "CREATE" : (waiting ? "CANCEL" : "LEAVE");
-    const char *button_two = lobby ? "JOIN" : "FLIP";
-    const char *button_three = lobby ? "QUICK" : "SYNC";
-    ui_button(margin, button_y, button_width, button_height,
-              button_one, true, button_unit);
-    ui_button(margin + button_width + gap, button_y, button_width,
-              button_height, button_two, false, button_unit);
-    ui_button(margin + 2.0f * (button_width + gap), button_y,
-              button_width, button_height, button_three, false, button_unit);
-    if (lobby) {
-        const float settings_width = fminf(220.0f, (float)width - 2.0f * margin);
-        ui_button(center_x - settings_width * 0.5f, 84.0f,
-                  settings_width, 36.0f, "SERVER SETTINGS", false, small_unit);
+    const float half_gap = 8.0f;
+    const float half_width = ((float)width - 2.0f * margin - half_gap) / 2.0f;
+    const bool online_lobby = state != NULL && screen == VIEW_SCREEN_ONLINE &&
+        (state->online_state == ONLINE_LOBBY || state->online_state == ONLINE_ERROR);
+    const bool waiting = state != NULL && screen == VIEW_SCREEN_ONLINE &&
+        (state->online_state == ONLINE_CONNECTING ||
+         state->online_state == ONLINE_WAITING);
+
+    if (screen == VIEW_SCREEN_MAIN) {
+        ui_button(margin, button_y, button_width, button_height,
+                  "BOT", true, button_unit);
+        ui_button(margin + button_width + gap, button_y, button_width,
+                  button_height, "PUZZLES", false, button_unit);
+        ui_button(margin + 2.0f * (button_width + gap), button_y,
+                  button_width, button_height, "ONLINE", false, button_unit);
+        ui_button(margin, second_row_y, half_width, second_row_height,
+                  "SERVER", false, small_unit);
+        ui_button(margin + half_width + half_gap, second_row_y,
+                  half_width, second_row_height,
+                  state != NULL && state->account_username[0] != '\0'
+                      ? "ACCOUNT" : "SIGN IN", false, small_unit);
+    } else if (screen == VIEW_SCREEN_BOT_LEVELS &&
+               (state == NULL || !state->bot_game)) {
+        const char *bottom_row[3] = {"1700", "1320", "BACK"};
+        const char *top_row[3] = {"3190 MAX", "2700", "2200"};
+        for (int index = 0; index < 3; ++index) {
+            const float x = margin + (float)index * (button_width + gap);
+            ui_button(x, button_y, button_width, button_height,
+                      bottom_row[index], index == 0, button_unit);
+            ui_button(x, second_row_y, button_width, second_row_height,
+                      top_row[index], index == 0, small_unit);
+        }
+    } else if (screen == VIEW_SCREEN_PUZZLES) {
+        if (state != NULL && state->puzzle_game) {
+            ui_button(margin, button_y, button_width, button_height,
+                      "BACK", false, button_unit);
+            ui_button(margin + button_width + gap, button_y, button_width,
+                      button_height, "FLIP", false, button_unit);
+            ui_button(margin + 2.0f * (button_width + gap), button_y,
+                      button_width, button_height, "NEXT", true, button_unit);
+            const float account_width = fminf(220.0f, (float)width - 2.0f * margin);
+            ui_button(center_x - account_width * 0.5f, second_row_y,
+                      account_width, second_row_height, "ACCOUNT", false, small_unit);
+        } else {
+            ui_button(margin, button_y, button_width, button_height,
+                      "BACK", false, button_unit);
+            ui_button(margin + button_width + gap, button_y, button_width,
+                      button_height, "NEXT", true, button_unit);
+            ui_button(margin + 2.0f * (button_width + gap), button_y,
+                      button_width, button_height, "ACCOUNT", false, button_unit);
+            const float settings_width = fminf(220.0f, (float)width - 2.0f * margin);
+            ui_button(center_x - settings_width * 0.5f, second_row_y,
+                      settings_width, second_row_height, "SERVER SETTINGS", false,
+                      small_unit);
+        }
+    } else if (screen == VIEW_SCREEN_ONLINE) {
+        const char *button_one = online_lobby ? "CREATE" : (waiting ? "CANCEL" : "LEAVE");
+        const char *button_two = online_lobby ? "JOIN" : "FLIP";
+        const char *button_three = online_lobby ? "QUICK" : "SYNC";
+        ui_button(margin, button_y, button_width, button_height,
+                  button_one, true, button_unit);
+        ui_button(margin + button_width + gap, button_y, button_width,
+                  button_height, button_two, false, button_unit);
+        ui_button(margin + 2.0f * (button_width + gap), button_y,
+                  button_width, button_height, button_three, false, button_unit);
+        if (online_lobby) {
+            ui_button(margin, second_row_y, half_width, second_row_height,
+                      "BACK", false, small_unit);
+            ui_button(margin + half_width + half_gap, second_row_y,
+                      half_width, second_row_height, "SERVER SETTINGS", false,
+                      small_unit);
+        } else if (state != NULL && state->online_state == ONLINE_ACTIVE) {
+            const float voice_width = fminf(180.0f, (float)width - 2.0f * margin);
+            const char *voice_label = "MUTED / CONNECTING";
+            if (state->voice_unavailable) {
+                voice_label = "VOICE OFF";
+            } else if (state->voice_mic_unavailable) {
+                voice_label = "MIC UNAVAILABLE";
+            } else if (state->voice_permission_denied) {
+                voice_label = state->voice_connected ? "READY / ALLOW MIC" : "ALLOW MIC";
+            } else if (state->voice_connected) {
+                voice_label = state->voice_muted ? "CONNECTED / MUTED" : "LIVE / CONNECTED";
+            } else if (state->voice_reconnecting) {
+                voice_label = "RECONNECTING";
+            } else if (state->voice_disconnected) {
+                voice_label = "DISCONNECTED";
+            } else if (!state->voice_muted) {
+                voice_label = "LIVE / WAITING";
+            }
+            ui_button(center_x - voice_width * 0.5f, second_row_y,
+                      voice_width, second_row_height, voice_label,
+                      state->voice_connected, small_unit);
+        }
+    } else if (state != NULL && state->bot_game) {
+        ui_button(margin, button_y, button_width, button_height,
+                  "MENU", true, button_unit);
+        ui_button(margin + button_width + gap, button_y, button_width,
+                  button_height, "FLIP", false, button_unit);
+        ui_button(margin + 2.0f * (button_width + gap), button_y,
+                  button_width, button_height, "NEW BOT", false, button_unit);
     }
 
     if (state != NULL && state->pending_promotion) {
@@ -1286,7 +1483,7 @@ void view_render(const GameViewState *state, int width, int height) {
 }
 
 ViewTap view_hit_test(float x, float y_from_top, int width, int height,
-                      bool promotion_visible, int online_state) {
+                      bool promotion_visible, const GameViewState *state) {
     if (width <= 0 || height <= 0) {
         return VIEW_TAP_NONE;
     }
@@ -1295,31 +1492,128 @@ ViewTap view_hit_test(float x, float y_from_top, int width, int height,
     const float margin = fmaxf(14.0f, short_side * 0.045f);
     const float button_y = 29.0f;
     const float button_height = 47.0f;
+    const float second_row_y = 84.0f;
+    const float second_row_height = 36.0f;
     const float gap = 8.0f;
     const float button_width = ((float)width - 2.0f * margin - 2.0f * gap) / 3.0f;
-    const bool lobby = online_state == ONLINE_LOBBY || online_state == ONLINE_ERROR;
+    const float half_gap = 8.0f;
+    const float half_width = ((float)width - 2.0f * margin - half_gap) / 2.0f;
+    const int screen = state != NULL ? state->menu_screen : VIEW_SCREEN_MAIN;
+    const int online_state = state != NULL ? state->online_state : ONLINE_LOBBY;
+    const bool bot_game = state != NULL && state->bot_game;
+    const bool puzzle_game = state != NULL && state->puzzle_game;
+    const bool online_lobby = screen == VIEW_SCREEN_ONLINE &&
+        (online_state == ONLINE_LOBBY || online_state == ONLINE_ERROR);
     const bool waiting = online_state == ONLINE_CONNECTING ||
                          online_state == ONLINE_WAITING;
+
     if (y >= button_y && y <= button_y + button_height) {
-        if (x >= margin && x <= margin + button_width) {
-            return lobby ? VIEW_TAP_CREATE_ROOM
-                         : (waiting ? VIEW_TAP_CANCEL_SESSION
-                                    : VIEW_TAP_LEAVE_SESSION);
+        int index = -1;
+        for (int item = 0; item < 3; ++item) {
+            const float left = margin + (float)item * (button_width + gap);
+            if (x >= left && x <= left + button_width) {
+                index = item;
+                break;
+            }
         }
-        if (x >= margin + button_width + gap &&
-            x <= margin + 2.0f * button_width + gap) {
-            return lobby ? VIEW_TAP_JOIN_ROOM : VIEW_TAP_FLIP;
-        }
-        if (x >= margin + 2.0f * (button_width + gap) &&
-            x <= margin + 3.0f * button_width + 2.0f * gap) {
-            return lobby ? VIEW_TAP_QUICK_MATCH : VIEW_TAP_SYNC;
+        if (index >= 0) {
+            if (screen == VIEW_SCREEN_MAIN) {
+                static const ViewTap taps[3] = {
+                    VIEW_TAP_BOT_MENU, VIEW_TAP_PUZZLES, VIEW_TAP_ONLINE
+                };
+                return taps[index];
+            }
+            if (screen == VIEW_SCREEN_BOT_LEVELS && !bot_game) {
+                static const ViewTap bottom_row[3] = {
+                    VIEW_TAP_BOT_1700, VIEW_TAP_BOT_1320, VIEW_TAP_BACK
+                };
+                return bottom_row[index];
+            }
+            if (screen == VIEW_SCREEN_BOT_LEVELS && bot_game) {
+                static const ViewTap taps[3] = {
+                    VIEW_TAP_BACK, VIEW_TAP_FLIP, VIEW_TAP_BOT_MENU
+                };
+                return taps[index];
+            }
+            if (screen == VIEW_SCREEN_PUZZLES) {
+                if (puzzle_game) {
+                    static const ViewTap taps[3] = {
+                        VIEW_TAP_BACK, VIEW_TAP_FLIP, VIEW_TAP_PUZZLE_NEXT
+                    };
+                    return taps[index];
+                }
+                static const ViewTap taps[3] = {
+                    VIEW_TAP_BACK, VIEW_TAP_PUZZLE_NEXT, VIEW_TAP_ACCOUNT
+                };
+                return taps[index];
+            }
+            if (screen == VIEW_SCREEN_ONLINE) {
+                if (online_lobby) {
+                    static const ViewTap taps[3] = {
+                        VIEW_TAP_CREATE_ROOM, VIEW_TAP_JOIN_ROOM,
+                        VIEW_TAP_QUICK_MATCH
+                    };
+                    return taps[index];
+                }
+                if (index == 0) {
+                    return waiting ? VIEW_TAP_CANCEL_SESSION : VIEW_TAP_LEAVE_SESSION;
+                }
+                return index == 1 ? VIEW_TAP_FLIP : VIEW_TAP_SYNC;
+            }
         }
     }
-    if (lobby && y >= 84.0f && y <= 120.0f) {
-        const float settings_width = fminf(220.0f, (float)width - 2.0f * margin);
-        const float left = ((float)width - settings_width) * 0.5f;
-        if (x >= left && x <= left + settings_width) {
-            return VIEW_TAP_SERVER_SETTINGS;
+
+    if (y >= second_row_y && y <= second_row_y + second_row_height) {
+        if (screen == VIEW_SCREEN_MAIN) {
+            if (x >= margin && x <= margin + half_width) {
+                return VIEW_TAP_SERVER_SETTINGS;
+            }
+            if (x >= margin + half_width + half_gap &&
+                x <= margin + 2.0f * half_width + half_gap) {
+                return VIEW_TAP_ACCOUNT;
+            }
+        } else if (screen == VIEW_SCREEN_BOT_LEVELS && !bot_game) {
+            for (int item = 0; item < 3; ++item) {
+                const float left = margin + (float)item * (button_width + gap);
+                if (x >= left && x <= left + button_width) {
+                    static const ViewTap taps[3] = {
+                        VIEW_TAP_BOT_3190, VIEW_TAP_BOT_2700, VIEW_TAP_BOT_2200
+                    };
+                    return taps[item];
+                }
+            }
+        } else if (screen == VIEW_SCREEN_PUZZLES) {
+            if (puzzle_game) {
+                const float account_width = fminf(220.0f,
+                                                   (float)width - 2.0f * margin);
+                const float left = ((float)width - account_width) * 0.5f;
+                if (x >= left && x <= left + account_width) {
+                    return VIEW_TAP_ACCOUNT;
+                }
+            } else {
+                const float settings_width = fminf(220.0f,
+                                                   (float)width - 2.0f * margin);
+                const float left = ((float)width - settings_width) * 0.5f;
+                if (x >= left && x <= left + settings_width) {
+                    return VIEW_TAP_SERVER_SETTINGS;
+                }
+            }
+        } else if (screen == VIEW_SCREEN_ONLINE && online_lobby) {
+            if (x >= margin && x <= margin + half_width) {
+                return VIEW_TAP_BACK;
+            }
+            if (x >= margin + half_width + half_gap &&
+                x <= margin + 2.0f * half_width + half_gap) {
+                return VIEW_TAP_SERVER_SETTINGS;
+            }
+        } else if (screen == VIEW_SCREEN_ONLINE &&
+                   online_state == ONLINE_ACTIVE && !bot_game && !puzzle_game) {
+            const float voice_width = fminf(180.0f,
+                                             (float)width - 2.0f * margin);
+            const float left = ((float)width - voice_width) * 0.5f;
+            if (x >= left && x <= left + voice_width) {
+                return VIEW_TAP_VOICE;
+            }
         }
     }
 

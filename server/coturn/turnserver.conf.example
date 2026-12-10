@@ -1,0 +1,24 @@
+# Self-hosted TURN for Knight Forge. Replace the example addresses and secret.
+# Public IPv4 is mapped to this VM's private interface address.
+listening-ip=10.0.1.18
+relay-ip=10.0.1.18
+external-ip=137.23.35.185/10.0.1.18
+listening-port=3478
+min-port=49160
+max-port=49200
+realm=137.23.35.185
+fingerprint
+use-auth-secret
+static-auth-secret=REPLACE_WITH_THE_SAME_RANDOM_SECRET_AS_CHESS_TURN_SECRET
+no-cli
+no-loopback-peers
+no-multicast-peers
+no-stdout-log
+no-tls
+no-dtls
+
+# Optional TLS listener. Configure a readable certificate/key before enabling,
+# and remove the no-tls line above:
+# tls-listening-port=5349
+# cert=/path/to/fullchain.pem
+# pkey=/path/to/privkey.pem

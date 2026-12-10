@@ -66,6 +66,9 @@ typedef enum {
 } ChessStatus;
 
 void chess_position_init(ChessPosition *position);
+bool chess_position_from_fen(const char *fen, ChessPosition *position);
+bool chess_position_to_fen(const ChessPosition *position, char *fen,
+                           size_t capacity);
 int chess_generate_legal_moves(const ChessPosition *position,
                                ChessMove *moves,
                                size_t capacity);

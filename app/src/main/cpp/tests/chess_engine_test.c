@@ -70,6 +70,35 @@ static void test_opening_and_rejected_move(void) {
     CHECK(chess_generate_legal_moves(&position, moves, CHESS_MAX_MOVES) == 20);
 }
 
+static void test_fen_parser(void) {
+    ChessPosition generated;
+    ChessPosition parsed;
+    chess_position_init(&generated);
+    play(&generated, 12, 28, 0);
+    CHECK(chess_position_from_fen(
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+        &parsed));
+    CHECK(memcmp(&generated, &parsed, sizeof(parsed)) == 0);
+    char serialized[128];
+    CHECK(chess_position_to_fen(&parsed, serialized, sizeof(serialized)));
+    CHECK(strcmp(serialized,
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") == 0);
+    CHECK(!chess_position_to_fen(&parsed, serialized, 8u));
+
+    CHECK(chess_position_from_fen(
+        "rnbqkbnr/pp1pp3/6p1/2p1p3/5P2/2NB4/PPPP2PP/R1B1K1NR w KQkq - 0 8",
+        &parsed));
+    CHECK(parsed.side_to_move == CHESS_WHITE);
+    CHECK(chess_generate_legal_moves(&parsed, (ChessMove[CHESS_MAX_MOVES]){0},
+                                     CHESS_MAX_MOVES) > 0);
+    const ChessPosition valid = parsed;
+    CHECK(!chess_position_from_fen("8/8/8/8/8/8/8/8 w - - 0 1", &parsed));
+    CHECK(memcmp(&valid, &parsed, sizeof(parsed)) == 0);
+    CHECK(!chess_position_from_fen(
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1",
+        &parsed));
+}
+
 static void test_castling(void) {
     ChessPosition position;
     chess_position_init(&position);
@@ -176,6 +205,7 @@ static void test_repetition_key(void) {
 int main(void) {
     test_initial_position_perft();
     test_opening_and_rejected_move();
+    test_fen_parser();
     test_castling();
     test_en_passant_and_promotion();
     test_checkmate_and_draw_rules();

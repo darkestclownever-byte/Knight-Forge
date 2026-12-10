@@ -1,5 +1,6 @@
 #include "chess_engine.h"
 #include "game_view.h"
+#include "stockfish_bridge.h"
 
 #include <android/input.h>
 #include <android/log.h>
@@ -33,7 +34,14 @@ enum {
     NETWORK_EVENT_STATE = 2,
     NETWORK_EVENT_ERROR = 3,
     NETWORK_EVENT_JOIN_CODE = 4,
-    NETWORK_EVENT_INFO = 5
+    NETWORK_EVENT_INFO = 5,
+    NETWORK_EVENT_VOICE_STATUS = 6,
+    NETWORK_EVENT_ACCOUNT_STATUS = 7,
+    NETWORK_EVENT_PUZZLE_STATUS = 8,
+    NETWORK_EVENT_PUZZLE = 9,
+    NETWORK_EVENT_PUZZLE_MOVE = 10,
+    NETWORK_EVENT_BOT_STATUS = 11,
+    NETWORK_EVENT_BOT_MOVE = 12
 };
 
 typedef struct {
@@ -51,10 +59,33 @@ typedef struct {
     ChessStatus status;
     uint64_t server_sequence;
     uint64_t pending_sequence;
+    uint64_t bot_request_id;
     bool pending_promotion;
     bool move_pending;
     bool flipped;
     bool repetition_draw;
+    bool voice_muted;
+    bool voice_connected;
+    bool voice_reconnecting;
+    bool voice_disconnected;
+    bool voice_unavailable;
+    bool voice_permission_denied;
+    bool voice_mic_unavailable;
+    bool bot_game;
+    bool bot_thinking;
+    bool bot_ready;
+    bool bot_failed;
+    bool puzzle_game;
+    bool puzzle_solved;
+    bool puzzle_move_waiting;
+    int menu_screen;
+    int bot_elo;
+    int puzzle_rating;
+    int puzzles_used;
+    int puzzles_limit;
+    ChessMove pending_puzzle_move;
+    char account_username[VIEW_ACCOUNT_NAME_CAPACITY];
+    char puzzle_id[VIEW_PUZZLE_ID_CAPACITY];
     char room_code[VIEW_ROOM_CODE_CAPACITY];
     char message[VIEW_MESSAGE_CAPACITY];
     char server_url[VIEW_SERVER_URL_CAPACITY];
@@ -73,6 +104,7 @@ typedef struct {
     EGLConfig config;
     int width;
     int height;
+    uint64_t bot_request_counter;
     bool renderer_ready;
     bool animating;
     JNIEnv *jni_environment;
@@ -101,6 +133,22 @@ static void network_event_push(int type, const char *payload) {
                    payload != NULL ? payload : "");
     ++g_network_event_count;
     pthread_mutex_unlock(&g_network_event_mutex);
+}
+
+void knightforge_on_stockfish_status(int ready, const char *message) {
+    char payload[NETWORK_PAYLOAD_CAPACITY];
+    (void)snprintf(payload, sizeof(payload), "%s|%.80s",
+                   ready != 0 ? "READY" : "ERROR",
+                   message != NULL ? message : "STOCKFISH STATUS");
+    network_event_push(NETWORK_EVENT_BOT_STATUS, payload);
+}
+
+void knightforge_on_stockfish_move(uint64_t request_id, const char *uci_move) {
+    char payload[96];
+    (void)snprintf(payload, sizeof(payload), "%llu|%.12s",
+                   (unsigned long long)request_id,
+                   uci_move != NULL ? uci_move : "");
+    network_event_push(NETWORK_EVENT_BOT_MOVE, payload);
 }
 
 static bool network_event_pop(NetworkEvent *event) {
@@ -279,7 +327,7 @@ static void bridge_poll_java_events(AppState *state) {
                     const long type = strtol(type_text, &end, 10);
                     if (end != type_text && *end == '\0' &&
                         type >= NETWORK_EVENT_SERVER_URL &&
-                        type <= NETWORK_EVENT_INFO) {
+                        type <= NETWORK_EVENT_BOT_MOVE) {
                         network_event_push((int)type, separator + 1);
                     }
                 }
@@ -400,10 +448,22 @@ static void reset_to_online_lobby(GameSession *game) {
         return;
     }
     const bool keep_flipped = game->flipped;
+    const bool bot_ready = game->bot_ready;
+    const bool bot_failed = game->bot_failed;
+    const int puzzles_used = game->puzzles_used;
+    const int puzzles_limit = game->puzzles_limit;
     char saved_url[VIEW_SERVER_URL_CAPACITY];
+    char saved_account[VIEW_ACCOUNT_NAME_CAPACITY];
     (void)snprintf(saved_url, sizeof(saved_url), "%s", game->server_url);
+    (void)snprintf(saved_account, sizeof(saved_account), "%s",
+                   game->account_username);
     memset(game, 0, sizeof(*game));
     game->flipped = keep_flipped;
+    game->bot_ready = bot_ready;
+    game->bot_failed = bot_failed;
+    game->puzzles_used = puzzles_used;
+    game->puzzles_limit = puzzles_limit > 0 ? puzzles_limit : 3;
+    game->menu_screen = VIEW_SCREEN_MAIN;
     game->online_state = ONLINE_LOBBY;
     game->selected_square = -1;
     game->pending_from = -1;
@@ -411,7 +471,16 @@ static void reset_to_online_lobby(GameSession *game) {
     game->last_from = -1;
     game->last_to = -1;
     game->local_side = 0;
+    game->voice_muted = true;
+    game->voice_connected = false;
+    game->voice_reconnecting = false;
+    game->voice_disconnected = false;
+    game->voice_unavailable = false;
+    game->voice_permission_denied = false;
+    game->voice_mic_unavailable = false;
     (void)snprintf(game->server_url, sizeof(game->server_url), "%s", saved_url);
+    (void)snprintf(game->account_username, sizeof(game->account_username), "%s",
+                   saved_account);
     (void)snprintf(game->message, sizeof(game->message), "%s",
                    saved_url[0] == '\0'
                        ? "SET HTTPS SERVER URL" : "READY FOR ONLINE PLAY");
@@ -421,17 +490,38 @@ static void reset_to_online_lobby(GameSession *game) {
 
 static void begin_online_request(GameSession *game, const char *message) {
     const bool keep_flipped = game->flipped;
+    const bool bot_ready = game->bot_ready;
+    const bool bot_failed = game->bot_failed;
+    const int puzzles_used = game->puzzles_used;
+    const int puzzles_limit = game->puzzles_limit;
     char saved_url[VIEW_SERVER_URL_CAPACITY];
+    char saved_account[VIEW_ACCOUNT_NAME_CAPACITY];
     (void)snprintf(saved_url, sizeof(saved_url), "%s", game->server_url);
+    (void)snprintf(saved_account, sizeof(saved_account), "%s",
+                   game->account_username);
     memset(game, 0, sizeof(*game));
     game->flipped = keep_flipped;
+    game->bot_ready = bot_ready;
+    game->bot_failed = bot_failed;
+    game->puzzles_used = puzzles_used;
+    game->puzzles_limit = puzzles_limit > 0 ? puzzles_limit : 3;
+    game->menu_screen = VIEW_SCREEN_ONLINE;
     game->online_state = ONLINE_CONNECTING;
     game->selected_square = -1;
     game->pending_from = -1;
     game->pending_to = -1;
     game->last_from = -1;
     game->last_to = -1;
+    game->voice_muted = true;
+    game->voice_connected = false;
+    game->voice_reconnecting = false;
+    game->voice_disconnected = false;
+    game->voice_unavailable = false;
+    game->voice_permission_denied = false;
+    game->voice_mic_unavailable = false;
     (void)snprintf(game->server_url, sizeof(game->server_url), "%s", saved_url);
+    (void)snprintf(game->account_username, sizeof(game->account_username), "%s",
+                   saved_account);
     (void)snprintf(game->message, sizeof(game->message), "%s",
                    message != NULL ? message : "CONTACTING SERVER");
     chess_position_init(&game->position);
@@ -641,6 +731,296 @@ static void apply_server_state(GameSession *game, const char *message) {
     clear_selection(game);
 }
 
+static int split_pipe_fields(char *text, char **fields, size_t capacity) {
+    if (text == NULL || fields == NULL || capacity == 0u) {
+        return -1;
+    }
+    size_t count = 0u;
+    fields[count++] = text;
+    for (char *cursor = text; *cursor != '\0'; ++cursor) {
+        if (*cursor == '|') {
+            *cursor = '\0';
+            if (count >= capacity) {
+                return -1;
+            }
+            fields[count++] = cursor + 1;
+        }
+    }
+    return (int)count;
+}
+
+static bool find_legal_uci_move(const ChessPosition *position, const char *uci,
+                                ChessMove *move) {
+    if (position == NULL || uci == NULL || move == NULL) {
+        return false;
+    }
+    const size_t length = strlen(uci);
+    if ((length != 4u && length != 5u) || uci[0] < 'a' || uci[0] > 'h' ||
+        uci[1] < '1' || uci[1] > '8' || uci[2] < 'a' || uci[2] > 'h' ||
+        uci[3] < '1' || uci[3] > '8') {
+        return false;
+    }
+    int promotion = 0;
+    if (length == 5u) {
+        switch (uci[4]) {
+            case 'q': promotion = CHESS_QUEEN; break;
+            case 'r': promotion = CHESS_ROOK; break;
+            case 'b': promotion = CHESS_BISHOP; break;
+            case 'n': promotion = CHESS_KNIGHT; break;
+            default: return false;
+        }
+    }
+    const int from = (uci[1] - '1') * 8 + uci[0] - 'a';
+    const int to = (uci[3] - '1') * 8 + uci[2] - 'a';
+    ChessMove legal[CHESS_MAX_MOVES];
+    const int legal_count = chess_generate_legal_moves(position, legal,
+                                                        CHESS_MAX_MOVES);
+    for (int i = 0; i < legal_count; ++i) {
+        if (legal[i].from == (uint8_t)from && legal[i].to == (uint8_t)to &&
+            legal[i].promotion == promotion) {
+            *move = legal[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+static void update_local_game_status(GameSession *game);
+
+static void handle_stockfish_move(AppState *state, const char *payload) {
+    if (state == NULL || payload == NULL || !state->game.bot_game) {
+        return;
+    }
+    const char *separator = strchr(payload, '|');
+    if (separator == NULL) {
+        return;
+    }
+    char request_text[32];
+    const size_t request_length = (size_t)(separator - payload);
+    if (request_length == 0u || request_length >= sizeof(request_text)) {
+        return;
+    }
+    memcpy(request_text, payload, request_length);
+    request_text[request_length] = '\0';
+    uint64_t request_id = 0u;
+    if (!parse_u64_field(request_text, &request_id) ||
+        request_id != state->game.bot_request_id || !state->game.move_pending) {
+        return;
+    }
+    ChessMove move;
+    if (!find_legal_uci_move(&state->game.position, separator + 1, &move) ||
+        !chess_apply_move(&state->game.position, move)) {
+        state->game.move_pending = false;
+        state->game.bot_thinking = false;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "STOCKFISH RETURNED NO LEGAL MOVE");
+        return;
+    }
+    state->game.last_from = move.from;
+    state->game.last_to = move.to;
+    state->game.move_pending = false;
+    state->game.bot_thinking = false;
+    update_local_game_status(&state->game);
+    if (state->game.online_state == ONLINE_ACTIVE) {
+        (void)snprintf(state->game.message, sizeof(state->game.message),
+                       "STOCKFISH %d UCI ELO", state->game.bot_elo);
+    }
+}
+
+static void handle_puzzle_event(AppState *state, const char *payload) {
+    if (state == NULL || payload == NULL ||
+        state->game.menu_screen != VIEW_SCREEN_PUZZLES) {
+        return;
+    }
+    if (strcmp(payload, "LIMIT") == 0) {
+        state->game.puzzle_game = false;
+        state->game.puzzle_move_waiting = false;
+        state->game.move_pending = false;
+        state->game.online_state = ONLINE_LOBBY;
+        clear_selection(&state->game);
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "3/3 PUZZLES SOLVED - RESET TOMORROW");
+        return;
+    }
+    if (strncmp(payload, "ERROR|", 6u) == 0) {
+        state->game.puzzle_game = false;
+        state->game.puzzle_move_waiting = false;
+        state->game.move_pending = false;
+        state->game.online_state = ONLINE_LOBBY;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       payload + 6);
+        return;
+    }
+    char fields_buffer[NETWORK_PAYLOAD_CAPACITY];
+    (void)snprintf(fields_buffer, sizeof(fields_buffer), "%s", payload);
+    char *fields[6];
+    const int count = split_pipe_fields(fields_buffer, fields,
+                                         sizeof(fields) / sizeof(fields[0]));
+    int rating = 0;
+    if (count != 6 || strcmp(fields[0], "PUZZLE") != 0 ||
+        strlen(fields[1]) >= sizeof(state->game.puzzle_id) ||
+        !parse_integer_field(fields[2], 400, 3199, &rating)) {
+        state->game.puzzle_game = false;
+        state->game.online_state = ONLINE_LOBBY;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "INVALID PUZZLE DATA");
+        return;
+    }
+    ChessPosition position;
+    int used = 0;
+    int limit = 0;
+    if (!chess_position_from_fen(fields[3], &position) ||
+        !parse_integer_field(fields[4], 0, 3, &used) ||
+        !parse_integer_field(fields[5], 3, 3, &limit)) {
+        state->game.puzzle_game = false;
+        state->game.online_state = ONLINE_LOBBY;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "INVALID PUZZLE POSITION");
+        return;
+    }
+    state->game.position = position;
+    state->game.local_side = position.side_to_move;
+    state->game.puzzle_rating = rating;
+    state->game.puzzles_used = used;
+    state->game.puzzles_limit = limit;
+    state->game.puzzle_game = true;
+    state->game.puzzle_solved = false;
+    state->game.puzzle_move_waiting = false;
+    state->game.move_pending = false;
+    state->game.online_state = ONLINE_ACTIVE;
+    state->game.status = chess_position_status(&position);
+    state->game.last_from = -1;
+    state->game.last_to = -1;
+    (void)snprintf(state->game.puzzle_id, sizeof(state->game.puzzle_id), "%s",
+                   fields[1]);
+    (void)snprintf(state->game.message, sizeof(state->game.message),
+                   "SOLVE THE %d-RATED PUZZLE", rating);
+    clear_selection(&state->game);
+}
+
+static void handle_puzzle_move_reply(AppState *state, const char *payload) {
+    if (state == NULL || payload == NULL || !state->game.puzzle_game ||
+        !state->game.puzzle_move_waiting) {
+        return;
+    }
+    if (strncmp(payload, "ERROR|", 6u) == 0) {
+        state->game.puzzle_move_waiting = false;
+        state->game.move_pending = false;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       payload + 6);
+        return;
+    }
+    char fields_buffer[NETWORK_PAYLOAD_CAPACITY];
+    (void)snprintf(fields_buffer, sizeof(fields_buffer), "%s", payload);
+    char *fields[5];
+    const int count = split_pipe_fields(fields_buffer, fields,
+                                         sizeof(fields) / sizeof(fields[0]));
+    if (count != 5) {
+        state->game.puzzle_move_waiting = false;
+        state->game.move_pending = false;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "INVALID PUZZLE RESPONSE");
+        return;
+    }
+    int solved = 0;
+    int used = 0;
+    int limit = 0;
+    if (!parse_integer_field(fields[2], 0, 1, &solved) ||
+        !parse_integer_field(fields[3], 0, 3, &used) ||
+        !parse_integer_field(fields[4], 3, 3, &limit)) {
+        state->game.puzzle_move_waiting = false;
+        state->game.move_pending = false;
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "INVALID PUZZLE RESPONSE");
+        return;
+    }
+    state->game.puzzle_move_waiting = false;
+    state->game.move_pending = false;
+    state->game.puzzles_used = used;
+    state->game.puzzles_limit = limit;
+    if (strcmp(fields[0], "WRONG") == 0) {
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "NOT THE SOLUTION - TRY AGAIN");
+        clear_selection(&state->game);
+        return;
+    }
+    if (strcmp(fields[0], "CORRECT") != 0 ||
+        !chess_apply_move(&state->game.position,
+                          state->game.pending_puzzle_move)) {
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       "PUZZLE MOVE COULD NOT BE APPLIED");
+        return;
+    }
+    state->game.last_from = state->game.pending_puzzle_move.from;
+    state->game.last_to = state->game.pending_puzzle_move.to;
+    if (strcmp(fields[1], "-") != 0) {
+        ChessMove reply;
+        if (!find_legal_uci_move(&state->game.position, fields[1], &reply) ||
+            !chess_apply_move(&state->game.position, reply)) {
+            (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                           "PUZZLE REPLY COULD NOT BE APPLIED");
+            return;
+        }
+        state->game.last_from = reply.from;
+        state->game.last_to = reply.to;
+    }
+    state->game.status = chess_position_status(&state->game.position);
+    state->game.puzzle_solved = solved != 0;
+    (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                   state->game.puzzle_solved ? "PUZZLE SOLVED" : "CORRECT - NEXT MOVE");
+    clear_selection(&state->game);
+}
+
+static void handle_puzzle_status(AppState *state, const char *payload) {
+    if (state == NULL || payload == NULL) {
+        return;
+    }
+    char fields_buffer[NETWORK_PAYLOAD_CAPACITY];
+    (void)snprintf(fields_buffer, sizeof(fields_buffer), "%s", payload);
+    char *fields[3];
+    const int count = split_pipe_fields(fields_buffer, fields,
+                                         sizeof(fields) / sizeof(fields[0]));
+    int used = 0;
+    int limit = 0;
+    if (count == 3 && parse_integer_field(fields[0], 0, 3, &used) &&
+        parse_integer_field(fields[1], 3, 3, &limit)) {
+        state->game.puzzles_used = used;
+        state->game.puzzles_limit = limit;
+    }
+}
+
+static bool request_bot_move(AppState *state);
+
+static void handle_bot_status(AppState *state, const char *payload) {
+    if (state == NULL || payload == NULL) {
+        return;
+    }
+    if (strncmp(payload, "READY|", 6u) == 0) {
+        state->game.bot_ready = true;
+        state->game.bot_failed = false;
+        if (state->game.bot_game && state->game.bot_thinking &&
+            state->game.position.side_to_move != state->game.local_side &&
+            state->game.online_state == ONLINE_ACTIVE) {
+            (void)request_bot_move(state);
+        } else if (!state->game.bot_game) {
+            (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                           "STOCKFISH READY - 1320 TO 3190 UCI ELO");
+        }
+    } else if (strncmp(payload, "ERROR|", 6u) == 0) {
+        state->game.bot_ready = false;
+        state->game.bot_failed = true;
+        state->game.bot_thinking = false;
+        state->game.move_pending = false;
+        if (state->game.bot_game) {
+            state->game.bot_game = false;
+            state->game.online_state = ONLINE_LOBBY;
+            clear_selection(&state->game);
+        }
+        (void)snprintf(state->game.message, sizeof(state->game.message), "%s",
+                       payload + 6);
+    }
+}
+
 static void handle_network_events(AppState *state) {
     NetworkEvent event;
     while (network_event_pop(&event)) {
@@ -678,6 +1058,75 @@ static void handle_network_events(AppState *state) {
                                    sizeof(state->game.message), "%s", event.payload);
                 }
                 break;
+            case NETWORK_EVENT_VOICE_STATUS:
+                if (strcmp(event.payload, "MIC_MUTED") == 0) {
+                    state->game.voice_muted = true;
+                    state->game.voice_permission_denied = false;
+                    state->game.voice_mic_unavailable = false;
+                } else if (strcmp(event.payload, "MIC_LIVE") == 0) {
+                    state->game.voice_muted = false;
+                    state->game.voice_permission_denied = false;
+                    state->game.voice_mic_unavailable = false;
+                } else if (strcmp(event.payload, "VOICE_CONNECTED") == 0) {
+                    state->game.voice_connected = true;
+                    state->game.voice_reconnecting = false;
+                    state->game.voice_disconnected = false;
+                    state->game.voice_unavailable = false;
+                } else if (strcmp(event.payload, "VOICE_CONNECTING") == 0) {
+                    state->game.voice_connected = false;
+                    state->game.voice_reconnecting = false;
+                    state->game.voice_disconnected = false;
+                    state->game.voice_unavailable = false;
+                } else if (strcmp(event.payload, "VOICE_RECONNECTING") == 0) {
+                    state->game.voice_connected = false;
+                    state->game.voice_reconnecting = true;
+                    state->game.voice_disconnected = false;
+                } else if (strcmp(event.payload, "VOICE_UNAVAILABLE") == 0) {
+                    state->game.voice_connected = false;
+                    state->game.voice_reconnecting = false;
+                    state->game.voice_disconnected = false;
+                    state->game.voice_unavailable = true;
+                    state->game.voice_muted = true;
+                } else if (strcmp(event.payload, "VOICE_DISCONNECTED") == 0) {
+                    state->game.voice_connected = false;
+                    state->game.voice_reconnecting = false;
+                    state->game.voice_disconnected = true;
+                    state->game.voice_muted = true;
+                } else if (strcmp(event.payload, "MIC_PERMISSION_DENIED") == 0) {
+                    state->game.voice_muted = true;
+                    state->game.voice_permission_denied = true;
+                    state->game.voice_mic_unavailable = false;
+                } else if (strcmp(event.payload, "MIC_UNAVAILABLE") == 0) {
+                    state->game.voice_muted = true;
+                    state->game.voice_permission_denied = false;
+                    state->game.voice_mic_unavailable = true;
+                }
+                break;
+            case NETWORK_EVENT_ACCOUNT_STATUS:
+                if (strcmp(event.payload, "SIGNED_OUT") == 0) {
+                    state->game.account_username[0] = '\0';
+                } else if (strlen(event.payload) <
+                           sizeof(state->game.account_username)) {
+                    (void)snprintf(state->game.account_username,
+                                   sizeof(state->game.account_username), "%s",
+                                   event.payload);
+                }
+                break;
+            case NETWORK_EVENT_PUZZLE_STATUS:
+                handle_puzzle_status(state, event.payload);
+                break;
+            case NETWORK_EVENT_PUZZLE:
+                handle_puzzle_event(state, event.payload);
+                break;
+            case NETWORK_EVENT_PUZZLE_MOVE:
+                handle_puzzle_move_reply(state, event.payload);
+                break;
+            case NETWORK_EVENT_BOT_STATUS:
+                handle_bot_status(state, event.payload);
+                break;
+            case NETWORK_EVENT_BOT_MOVE:
+                handle_stockfish_move(state, event.payload);
+                break;
             default:
                 break;
         }
@@ -711,11 +1160,186 @@ static void select_piece(GameSession *game, int square) {
     }
 }
 
+static bool move_to_uci(const ChessMove *move, char output[6]) {
+    if (move == NULL || output == NULL || move->from >= CHESS_BOARD_SQUARES ||
+        move->to >= CHESS_BOARD_SQUARES) {
+        return false;
+    }
+    const char from_file = (char)('a' + (move->from & 7u));
+    const char from_rank = (char)('1' + (move->from >> 3u));
+    const char to_file = (char)('a' + (move->to & 7u));
+    const char to_rank = (char)('1' + (move->to >> 3u));
+    output[0] = from_file;
+    output[1] = from_rank;
+    output[2] = to_file;
+    output[3] = to_rank;
+    output[4] = '\0';
+    if ((move->flags & CHESS_MOVE_PROMOTION) != 0u) {
+        char promotion = '\0';
+        switch (move->promotion) {
+            case CHESS_QUEEN: promotion = 'q'; break;
+            case CHESS_ROOK: promotion = 'r'; break;
+            case CHESS_BISHOP: promotion = 'b'; break;
+            case CHESS_KNIGHT: promotion = 'n'; break;
+            default: return false;
+        }
+        output[4] = promotion;
+        output[5] = '\0';
+    }
+    return true;
+}
+
+static void update_local_game_status(GameSession *game) {
+    if (game == NULL) {
+        return;
+    }
+    game->status = chess_position_status(&game->position);
+    if (game->status == CHESS_STATUS_CHECKMATE) {
+        game->result = -game->position.side_to_move;
+        game->online_state = ONLINE_FINISHED;
+        game->move_pending = false;
+        game->bot_thinking = false;
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       game->result == game->local_side ? "YOU WIN" : "YOU LOSE");
+    } else if (game->status == CHESS_STATUS_STALEMATE ||
+               game->status == CHESS_STATUS_DRAW_FIFTY_MOVE ||
+               game->status == CHESS_STATUS_DRAW_MATERIAL) {
+        game->result = 2;
+        game->online_state = ONLINE_FINISHED;
+        game->move_pending = false;
+        game->bot_thinking = false;
+        (void)snprintf(game->message, sizeof(game->message), "%s", "DRAW");
+    }
+}
+
+static bool request_bot_move(AppState *state) {
+    if (state == NULL || !state->game.bot_game ||
+        state->game.position.side_to_move == state->game.local_side ||
+        state->game.online_state != ONLINE_ACTIVE) {
+        return false;
+    }
+    GameSession *game = &state->game;
+    game->bot_thinking = true;
+    game->move_pending = true;
+    if (!game->bot_ready) {
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       "PREPARING STOCKFISH ENGINE");
+        return true;
+    }
+    char fen[128];
+    if (!chess_position_to_fen(&game->position, fen, sizeof(fen))) {
+        game->bot_thinking = false;
+        game->move_pending = false;
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       "COULD NOT FORMAT BOT POSITION");
+        return false;
+    }
+    if (state->bot_request_counter == UINT64_MAX) {
+        state->bot_request_counter = 0u;
+    }
+    ++state->bot_request_counter;
+    if (state->bot_request_counter == 0u) {
+        state->bot_request_counter = 1u;
+    }
+    game->bot_request_id = state->bot_request_counter;
+    (void)snprintf(game->message, sizeof(game->message), "%s",
+                   "STOCKFISH THINKING");
+    if (!kf_stockfish_request_move(fen, game->bot_elo, game->bot_request_id)) {
+        game->bot_thinking = false;
+        game->move_pending = false;
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       "STOCKFISH ENGINE IS NOT READY");
+        return false;
+    }
+    return true;
+}
+
+static void start_bot_game(AppState *state, int elo) {
+    if (state == NULL) {
+        return;
+    }
+    GameSession *game = &state->game;
+    if (game->bot_failed) {
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       "STOCKFISH UNAVAILABLE - RESTART APP");
+        return;
+    }
+    const bool keep_flipped = game->flipped;
+    const bool bot_ready = game->bot_ready;
+    const bool bot_failed = game->bot_failed;
+    const int puzzles_used = game->puzzles_used;
+    const int puzzles_limit = game->puzzles_limit;
+    char saved_url[VIEW_SERVER_URL_CAPACITY];
+    char saved_account[VIEW_ACCOUNT_NAME_CAPACITY];
+    (void)snprintf(saved_url, sizeof(saved_url), "%s", game->server_url);
+    (void)snprintf(saved_account, sizeof(saved_account), "%s",
+                   game->account_username);
+    memset(game, 0, sizeof(*game));
+    game->flipped = keep_flipped;
+    game->bot_ready = bot_ready;
+    game->bot_failed = bot_failed;
+    game->puzzles_used = puzzles_used;
+    game->puzzles_limit = puzzles_limit > 0 ? puzzles_limit : 3;
+    game->menu_screen = VIEW_SCREEN_BOT_LEVELS;
+    game->online_state = ONLINE_ACTIVE;
+    game->bot_game = true;
+    game->bot_elo = elo;
+    game->local_side = CHESS_WHITE;
+    game->selected_square = -1;
+    game->pending_from = -1;
+    game->pending_to = -1;
+    game->last_from = -1;
+    game->last_to = -1;
+    game->voice_muted = true;
+    (void)snprintf(game->server_url, sizeof(game->server_url), "%s", saved_url);
+    (void)snprintf(game->account_username, sizeof(game->account_username), "%s",
+                   saved_account);
+    (void)snprintf(game->message, sizeof(game->message), "STOCKFISH %d UCI ELO", elo);
+    chess_position_init(&game->position);
+    game->status = CHESS_STATUS_PLAYING;
+}
+
 static bool send_move(AppState *state, ChessMove move) {
+    if (state == NULL) {
+        return false;
+    }
     GameSession *game = &state->game;
     if (game->online_state != ONLINE_ACTIVE || game->move_pending ||
         game->position.side_to_move != game->local_side) {
         return false;
+    }
+    if (game->bot_game) {
+        if (!chess_apply_move(&game->position, move)) {
+            return false;
+        }
+        game->last_from = move.from;
+        game->last_to = move.to;
+        clear_selection(game);
+        update_local_game_status(game);
+        if (game->online_state == ONLINE_ACTIVE) {
+            (void)request_bot_move(state);
+        }
+        return true;
+    }
+    if (game->puzzle_game) {
+        char uci_move[6];
+        if (!move_to_uci(&move, uci_move)) {
+            return false;
+        }
+        game->pending_puzzle_move = move;
+        game->puzzle_move_waiting = true;
+        game->move_pending = true;
+        clear_selection(game);
+        (void)snprintf(game->message, sizeof(game->message), "%s",
+                       "CHECKING PUZZLE MOVE");
+        if (!bridge_call_string(state, "submitPuzzleMove", uci_move)) {
+            game->puzzle_move_waiting = false;
+            game->move_pending = false;
+            (void)snprintf(game->message, sizeof(game->message), "%s",
+                           "PUZZLE CONNECTION ERROR");
+            return false;
+        }
+        return true;
     }
     game->pending_sequence = game->server_sequence;
     game->move_pending = true;
@@ -802,6 +1426,72 @@ static void handle_promotion(AppState *state, int promotion_type) {
 static void handle_view_tap(AppState *state, ViewTap tap) {
     GameSession *game = &state->game;
     switch (tap) {
+        case VIEW_TAP_BOT_MENU:
+            reset_to_online_lobby(game);
+            game->menu_screen = VIEW_SCREEN_BOT_LEVELS;
+            (void)snprintf(game->message, sizeof(game->message), "%s",
+                           game->bot_ready
+                               ? "STOCKFISH UCI ELO: 1320 TO 3190"
+                               : "PREPARING STOCKFISH ENGINE");
+            break;
+        case VIEW_TAP_PUZZLES:
+            reset_to_online_lobby(game);
+            game->menu_screen = VIEW_SCREEN_PUZZLES;
+            game->online_state = ONLINE_CONNECTING;
+            (void)snprintf(game->message, sizeof(game->message), "%s",
+                           "LOADING DAILY PUZZLES");
+            if (!bridge_call_no_args(state, "openPuzzles")) {
+                game->online_state = ONLINE_LOBBY;
+                (void)snprintf(game->message, sizeof(game->message), "%s",
+                               "PUZZLE BRIDGE ERROR");
+            }
+            break;
+        case VIEW_TAP_ONLINE:
+            reset_to_online_lobby(game);
+            game->menu_screen = VIEW_SCREEN_ONLINE;
+            (void)snprintf(game->message, sizeof(game->message), "%s",
+                           game->server_url[0] == '\0'
+                               ? "SET HTTPS SERVER URL" : "CREATE OR JOIN A GAME");
+            break;
+        case VIEW_TAP_ACCOUNT:
+            if (!bridge_call_no_args(state, "promptAccount")) {
+                (void)snprintf(game->message, sizeof(game->message), "%s",
+                               "ACCOUNT DIALOG UNAVAILABLE");
+            }
+            break;
+        case VIEW_TAP_BACK:
+            reset_to_online_lobby(game);
+            break;
+        case VIEW_TAP_BOT_1320:
+            start_bot_game(state, 1320);
+            break;
+        case VIEW_TAP_BOT_1700:
+            start_bot_game(state, 1700);
+            break;
+        case VIEW_TAP_BOT_2200:
+            start_bot_game(state, 2200);
+            break;
+        case VIEW_TAP_BOT_2700:
+            start_bot_game(state, 2700);
+            break;
+        case VIEW_TAP_BOT_3190:
+            start_bot_game(state, 3190);
+            break;
+        case VIEW_TAP_PUZZLE_NEXT:
+            game->puzzle_game = false;
+            game->puzzle_move_waiting = false;
+            game->puzzle_solved = false;
+            game->move_pending = false;
+            game->online_state = ONLINE_CONNECTING;
+            (void)snprintf(game->message, sizeof(game->message), "%s",
+                           "LOADING NEXT PUZZLE");
+            clear_selection(game);
+            if (!bridge_call_no_args(state, "nextPuzzle")) {
+                game->online_state = ONLINE_LOBBY;
+                (void)snprintf(game->message, sizeof(game->message), "%s",
+                               "PUZZLE BRIDGE ERROR");
+            }
+            break;
         case VIEW_TAP_CREATE_ROOM:
             begin_online_request(game, "CREATING PRIVATE ROOM");
             if (!bridge_call_no_args(state, "createRoom")) {
@@ -841,6 +1531,9 @@ static void handle_view_tap(AppState *state, ViewTap tap) {
         case VIEW_TAP_SYNC:
             (void)bridge_call_no_args(state, "syncNow");
             break;
+        case VIEW_TAP_VOICE:
+            (void)bridge_call_no_args(state, "toggleVoice");
+            break;
         case VIEW_TAP_PROMOTE_QUEEN:
             handle_promotion(state, CHESS_QUEEN);
             break;
@@ -875,10 +1568,31 @@ static GameViewState make_view_state(const GameSession *game) {
     state.pending_promotion = game->pending_promotion;
     state.move_pending = game->move_pending;
     state.repetition_draw = game->repetition_draw;
+    state.voice_muted = game->voice_muted;
+    state.voice_connected = game->voice_connected;
+    state.voice_reconnecting = game->voice_reconnecting;
+    state.voice_disconnected = game->voice_disconnected;
+    state.voice_unavailable = game->voice_unavailable;
+    state.voice_permission_denied = game->voice_permission_denied;
+    state.voice_mic_unavailable = game->voice_mic_unavailable;
+    state.bot_game = game->bot_game;
+    state.bot_thinking = game->bot_thinking;
+    state.bot_ready = game->bot_ready;
+    state.bot_failed = game->bot_failed;
+    state.puzzle_game = game->puzzle_game;
+    state.puzzle_solved = game->puzzle_solved;
+    state.menu_screen = game->menu_screen;
+    state.bot_elo = game->bot_elo;
+    state.puzzle_rating = game->puzzle_rating;
+    state.puzzles_used = game->puzzles_used;
+    state.puzzles_limit = game->puzzles_limit;
     state.status = game->status;
     (void)snprintf(state.room_code, sizeof(state.room_code), "%s", game->room_code);
     (void)snprintf(state.message, sizeof(state.message), "%s", game->message);
     (void)snprintf(state.server_url, sizeof(state.server_url), "%s", game->server_url);
+    (void)snprintf(state.account_username, sizeof(state.account_username), "%s",
+                   game->account_username);
+    (void)snprintf(state.puzzle_id, sizeof(state.puzzle_id), "%s", game->puzzle_id);
     return state;
 }
 
@@ -1050,9 +1764,10 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     }
     const float x = AMotionEvent_getX(event, 0);
     const float y = AMotionEvent_getY(event, 0);
+    const GameViewState view_state = make_view_state(&state->game);
     const ViewTap tap = view_hit_test(x, y, state->width, state->height,
                                       state->game.pending_promotion,
-                                      state->game.online_state);
+                                      &view_state);
     if (tap != VIEW_TAP_NONE) {
         handle_view_tap(state, tap);
         return 1;
@@ -1124,6 +1839,7 @@ void android_main(struct android_app *app) {
     }
     state.animating = false;
     (void)bridge_call_no_args(&state, "shutdown");
+    kf_stockfish_shutdown();
     bridge_cleanup(&state);
     destroy_display(&state);
 }
