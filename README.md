@@ -59,7 +59,7 @@ The service exposes `/health`, the chess endpoints (`/api/create`, `/api/join`, 
 
 ## Android build
 
-Open this folder in Android Studio and let Gradle sync. The project is configured for Android Gradle Plugin 8.7.3, JDK 17, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Install those components from Android Studio's SDK Manager if prompted, then run the `app` configuration on an Android 6.0+ device or emulator with OpenGL ES 2.0 and internet access.
+Open this folder in Android Studio and let Gradle sync. The project is configured for Android Gradle Plugin 8.7.3 with Gradle 8.10.2, JDK 17 or later, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Keep the Gradle wrapper on 8.10.2; Gradle 9.x is not compatible with this AGP version and can fail while Android Studio configures native C++ models. If the wrapper scripts are not present, generate them with `gradle wrapper --gradle-version 8.10.2 --distribution-type bin`. Install the Android components from Android Studio's SDK Manager if prompted, then run the `app` configuration on an Android 6.0+ device or emulator with OpenGL ES 2.0 and internet access. If Android Studio reports that the SDK XML version is newer than its tools understand, update **Android SDK Command-line Tools (latest)** in SDK Manager; that warning is separate from the Gradle/AGP API incompatibility.
 
 The native game uses C and a Java `NativeActivity` subclass to receive the runtime microphone-permission result. `NetworkBridge.java` uses Android's certificate-validating HTTPS API. Audio uses the pinned `io.getstream:stream-webrtc-android:1.3.10` WebRTC library; its WebRTC native libraries increase the Android package size. The app requests `RECORD_AUDIO` only when the player unmutes.
 
