@@ -312,7 +312,7 @@ final class VoiceChat {
 
                     @Override
                     public void onAddTrack(RtpReceiver receiver, MediaStream[] streams) {
-                        enableRemoteAudio(receiver.getTrack());
+                        enableRemoteAudio(receiver.track());
                     }
 
                     @Override
