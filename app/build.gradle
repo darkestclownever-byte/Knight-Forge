@@ -51,7 +51,7 @@ android {
     ndkVersion "27.0.12077973"
 
     defaultConfig {
-        applicationId "com.ultrahacker.kightforge"
+        applicationId "com.ultrahacker.knightforge"
         minSdk 23
         targetSdk 35
         versionCode 1
