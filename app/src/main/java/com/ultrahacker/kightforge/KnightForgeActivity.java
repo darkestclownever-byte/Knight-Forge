@@ -1,9 +1,10 @@
 package com.ultrahacker.kightforge;
 
 import android.app.NativeActivity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 
-/** NativeActivity subclass that forwards the Android runtime mic permission result. */
+/** NativeActivity subclass that forwards Android permission and sign-in results. */
 public final class KnightForgeActivity extends NativeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
@@ -14,6 +15,12 @@ public final class KnightForgeActivity extends NativeActivity {
                     grantResults[0] == PackageManager.PERMISSION_GRANTED;
             NetworkBridge.onMicrophonePermissionResult(granted);
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        NetworkBridge.onActivityResult(this, requestCode, resultCode, data);
     }
 
     @Override

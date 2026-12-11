@@ -4,6 +4,7 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <curl/curl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -39,6 +40,9 @@
 #define VOICE_CALL_ID_LENGTH 32u
 #define ACCOUNT_USERNAME_MIN_LENGTH 3u
 #define ACCOUNT_USERNAME_MAX_LENGTH 24u
+#define FIREBASE_ID_TOKEN_CAPACITY 8192u
+#define FIREBASE_UID_CAPACITY 129u
+#define FIREBASE_LOOKUP_RESPONSE_CAPACITY 8192u
 #define ACCOUNT_PASSWORD_MIN_LENGTH 10u
 #define ACCOUNT_PASSWORD_MAX_LENGTH 128u
 #define ACCOUNT_PBKDF2_ITERATIONS 310000
@@ -101,6 +105,11 @@ typedef struct {
     char body[REQUEST_BODY_LIMIT + 1u];
     size_t content_length;
 } HttpRequest;
+
+typedef struct {
+    char body[FIREBASE_LOOKUP_RESPONSE_CAPACITY];
+    size_t length;
+} FirebaseLookupResponse;
 
 static GameRoom g_rooms[SERVER_MAX_ROOMS];
 static pthread_mutex_t g_rooms_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -643,6 +652,19 @@ static bool valid_username(const char *username) {
     return true;
 }
 
+static bool is_firebase_generated_username(const char *username) {
+    if (username == NULL || strlen(username) != ACCOUNT_USERNAME_MAX_LENGTH ||
+        tolower((unsigned char)username[0]) != 'g' || username[1] != '_') {
+        return false;
+    }
+    for (size_t index = 2u; index < ACCOUNT_USERNAME_MAX_LENGTH; ++index) {
+        if (!isxdigit((unsigned char)username[index])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool valid_password(const char *password) {
     if (password == NULL) {
         return false;
@@ -955,6 +977,10 @@ static bool database_initialize(const char *database_path,
         "salt BLOB NOT NULL CHECK(length(salt)=16),"
         "password_hash BLOB NOT NULL CHECK(length(password_hash)=32),"
         "created_at INTEGER NOT NULL);"
+        "CREATE TABLE IF NOT EXISTS firebase_identities("
+        "firebase_uid TEXT PRIMARY KEY,"
+        "account_id INTEGER NOT NULL UNIQUE REFERENCES accounts(account_id) "
+        "ON DELETE CASCADE, created_at INTEGER NOT NULL);"
         "CREATE TABLE IF NOT EXISTS sessions("
         "token_hash BLOB PRIMARY KEY CHECK(length(token_hash)=32),"
         "account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,"
@@ -1278,7 +1304,8 @@ static void handle_auth_register(int socket_fd, const char *request_body) {
     char password[ACCOUNT_PASSWORD_MAX_LENGTH + 1u];
     if (!get_form_field(request_body, "username", username, sizeof(username)) ||
         !get_form_field(request_body, "password", password, sizeof(password)) ||
-        !valid_username(username) || !valid_password(password)) {
+        !valid_username(username) || is_firebase_generated_username(username) ||
+        !valid_password(password)) {
         send_response(socket_fd, 400, "Bad Request",
                       "ERR|USERNAME_OR_PASSWORD_INVALID");
         return;
@@ -1408,6 +1435,415 @@ static void handle_auth_login(int socket_fd, const char *request_body) {
     char response[160];
     (void)snprintf(response, sizeof(response), "ACCOUNT|%s|%s", token,
                    stored_username);
+    send_response(socket_fd, 200, "OK", response);
+}
+
+typedef enum {
+    FIREBASE_VERIFY_OK = 0,
+    FIREBASE_VERIFY_INVALID,
+    FIREBASE_VERIFY_UNAVAILABLE,
+    FIREBASE_VERIFY_NOT_CONFIGURED
+} FirebaseVerificationStatus;
+
+static bool valid_firebase_id_token(const char *token) {
+    if (token == NULL) {
+        return false;
+    }
+    const size_t length = strlen(token);
+    if (length < 100u || length >= FIREBASE_ID_TOKEN_CAPACITY) {
+        return false;
+    }
+    unsigned separators = 0u;
+    for (size_t index = 0u; index < length; ++index) {
+        const unsigned char value = (unsigned char)token[index];
+        if (value == '.') {
+            ++separators;
+        } else if (!((value >= 'a' && value <= 'z') ||
+                     (value >= 'A' && value <= 'Z') ||
+                     (value >= '0' && value <= '9') || value == '_' ||
+                     value == '-')) {
+            return false;
+        }
+    }
+    return separators == 2u;
+}
+
+static bool valid_firebase_api_key(const char *api_key) {
+    if (api_key == NULL) {
+        return false;
+    }
+    const size_t length = strlen(api_key);
+    if (length < 20u || length > 128u) {
+        return false;
+    }
+    for (size_t index = 0u; index < length; ++index) {
+        const unsigned char value = (unsigned char)api_key[index];
+        if (!((value >= 'a' && value <= 'z') ||
+              (value >= 'A' && value <= 'Z') ||
+              (value >= '0' && value <= '9') || value == '_' ||
+              value == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static size_t firebase_response_writer(char *data, size_t item_size,
+                                       size_t item_count, void *context) {
+    if (data == NULL || context == NULL ||
+        (item_size != 0u && item_count > SIZE_MAX / item_size)) {
+        return 0u;
+    }
+    const size_t length = item_size * item_count;
+    FirebaseLookupResponse *response = (FirebaseLookupResponse *)context;
+    if (length > sizeof(response->body) - 1u - response->length) {
+        return 0u;
+    }
+    memcpy(response->body + response->length, data, length);
+    response->length += length;
+    response->body[response->length] = '\0';
+    return length;
+}
+
+static bool json_string_field(const char *json, const char *field,
+                              char *value, size_t value_capacity) {
+    if (json == NULL || field == NULL || value == NULL || value_capacity == 0u) {
+        return false;
+    }
+    char quoted_field[64];
+    const int field_length = snprintf(quoted_field, sizeof(quoted_field),
+                                      "\"%s\"", field);
+    if (field_length <= 0 || (size_t)field_length >= sizeof(quoted_field)) {
+        return false;
+    }
+    const char *cursor = strstr(json, quoted_field);
+    if (cursor == NULL) {
+        return false;
+    }
+    cursor += (size_t)field_length;
+    while (isspace((unsigned char)*cursor)) {
+        ++cursor;
+    }
+    if (*cursor++ != ':') {
+        return false;
+    }
+    while (isspace((unsigned char)*cursor)) {
+        ++cursor;
+    }
+    if (*cursor++ != '"') {
+        return false;
+    }
+    size_t output = 0u;
+    while (*cursor != '\0' && *cursor != '"') {
+        const unsigned char character = (unsigned char)*cursor++;
+        if (character < 0x20u || character == '\\' ||
+            output + 1u >= value_capacity) {
+            return false;
+        }
+        value[output++] = (char)character;
+    }
+    if (*cursor != '"' || output == 0u) {
+        return false;
+    }
+    value[output] = '\0';
+    return true;
+}
+static bool firebase_response_indicates_configuration_error(const char *body) {
+    static const char *const error_codes[] = {
+        "API_KEY_INVALID",
+        "API_KEY_SERVICE_BLOCKED",
+        "OPERATION_NOT_ALLOWED",
+        "PROJECT_NOT_FOUND",
+        "CONFIGURATION_NOT_FOUND"
+    };
+    if (body == NULL) {
+        return false;
+    }
+    for (size_t index = 0u;
+         index < sizeof(error_codes) / sizeof(error_codes[0]); ++index) {
+        if (strstr(body, error_codes[index]) != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool valid_firebase_uid(const char *uid) {
+    if (uid == NULL) {
+        return false;
+    }
+    const size_t length = strlen(uid);
+    if (length == 0u || length >= FIREBASE_UID_CAPACITY) {
+        return false;
+    }
+    for (size_t index = 0u; index < length; ++index) {
+        const unsigned char value = (unsigned char)uid[index];
+        if (!((value >= 'a' && value <= 'z') ||
+              (value >= 'A' && value <= 'Z') ||
+              (value >= '0' && value <= '9') || value == '_' ||
+              value == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static FirebaseVerificationStatus verify_firebase_id_token(
+        const char *id_token, char firebase_uid[FIREBASE_UID_CAPACITY]) {
+    const char *api_key = getenv("FIREBASE_WEB_API_KEY");
+    if (!valid_firebase_api_key(api_key)) {
+        return FIREBASE_VERIFY_NOT_CONFIGURED;
+    }
+
+    char url[512];
+    const int url_length = snprintf(url, sizeof(url),
+        "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=%s",
+        api_key);
+    if (url_length <= 0 || (size_t)url_length >= sizeof(url)) {
+        return FIREBASE_VERIFY_NOT_CONFIGURED;
+    }
+    char request_body[FIREBASE_ID_TOKEN_CAPACITY + 32u];
+    const int body_length = snprintf(request_body, sizeof(request_body),
+                                     "{\"idToken\":\"%s\"}", id_token);
+    if (body_length <= 0 || (size_t)body_length >= sizeof(request_body)) {
+        memset(request_body, 0, sizeof(request_body));
+        return FIREBASE_VERIFY_INVALID;
+    }
+
+    CURL *curl = curl_easy_init();
+    if (curl == NULL) {
+        memset(request_body, 0, sizeof(request_body));
+        return FIREBASE_VERIFY_UNAVAILABLE;
+    }
+    struct curl_slist *headers = NULL;
+    headers = curl_slist_append(headers, "Content-Type: application/json");
+    if (headers == NULL) {
+        curl_easy_cleanup(curl);
+        memset(request_body, 0, sizeof(request_body));
+        return FIREBASE_VERIFY_UNAVAILABLE;
+    }
+    FirebaseLookupResponse response;
+    memset(&response, 0, sizeof(response));
+    CURLcode configured = curl_easy_setopt(curl, CURLOPT_URL, url);
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request_body);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE,
+                                      (long)body_length);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION,
+                                      firebase_response_writer);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 5000L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 10000L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    }
+    if (configured == CURLE_OK) {
+        configured = curl_easy_setopt(curl, CURLOPT_USERAGENT,
+                                      "KnightForge-C/1.0");
+    }
+
+    CURLcode result = configured;
+    long http_status = 0L;
+    if (configured == CURLE_OK) {
+        result = curl_easy_perform(curl);
+        if (result == CURLE_OK) {
+            (void)curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_status);
+        }
+    }
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+    memset(request_body, 0, sizeof(request_body));
+
+    FirebaseVerificationStatus verification = FIREBASE_VERIFY_UNAVAILABLE;
+    if (result == CURLE_OK &&
+        firebase_response_indicates_configuration_error(response.body)) {
+        verification = FIREBASE_VERIFY_NOT_CONFIGURED;
+    } else if (result == CURLE_OK && http_status == 200L) {
+        verification = json_string_field(response.body, "localId", firebase_uid,
+                                         FIREBASE_UID_CAPACITY) &&
+            valid_firebase_uid(firebase_uid)
+                ? FIREBASE_VERIFY_OK : FIREBASE_VERIFY_INVALID;
+    } else if (result == CURLE_OK &&
+               (http_status == 400L || http_status == 401L)) {
+        verification = FIREBASE_VERIFY_INVALID;
+    } else if (result == CURLE_OK && http_status == 403L) {
+        verification = FIREBASE_VERIFY_NOT_CONFIGURED;
+    }
+    memset(response.body, 0, sizeof(response.body));
+    response.length = 0u;
+    return verification;
+}
+
+static bool firebase_account_username(
+        const char *firebase_uid,
+        char username[ACCOUNT_USERNAME_MAX_LENGTH + 1u]) {
+    static const char hex[] = "0123456789abcdef";
+    unsigned char digest[32];
+    if (!sha256_bytes(firebase_uid, strlen(firebase_uid), digest)) {
+        return false;
+    }
+    username[0] = 'g';
+    username[1] = '_';
+    for (size_t index = 0u; index < 11u; ++index) {
+        username[2u + index * 2u] = hex[digest[index] >> 4u];
+        username[3u + index * 2u] = hex[digest[index] & 0x0fu];
+    }
+    username[ACCOUNT_USERNAME_MAX_LENGTH] = '\0';
+    memset(digest, 0, sizeof(digest));
+    return true;
+}
+
+static bool get_or_create_firebase_account_locked(
+        const char *firebase_uid, sqlite3_int64 *account_id,
+        char username[ACCOUNT_USERNAME_MAX_LENGTH + 1u]) {
+    if (firebase_uid == NULL || account_id == NULL || username == NULL ||
+        !valid_firebase_uid(firebase_uid) ||
+        !firebase_account_username(firebase_uid, username)) {
+        return false;
+    }
+
+    sqlite3_stmt *statement = NULL;
+    if (sqlite3_prepare_v2(g_database,
+            "SELECT account_id FROM firebase_identities WHERE firebase_uid = ?1",
+            -1, &statement, NULL) != SQLITE_OK ||
+        sqlite3_bind_text(statement, 1, firebase_uid, -1, SQLITE_TRANSIENT) !=
+            SQLITE_OK) {
+        sqlite3_finalize(statement);
+        return false;
+    }
+    const int lookup_result = sqlite3_step(statement);
+    if (lookup_result == SQLITE_ROW) {
+        *account_id = sqlite3_column_int64(statement, 0);
+        sqlite3_finalize(statement);
+        return *account_id > 0;
+    }
+    sqlite3_finalize(statement);
+    if (lookup_result != SQLITE_DONE) {
+        return false;
+    }
+
+    unsigned char salt[16];
+    unsigned char password_hash[32];
+    if (!secure_random_bytes(salt, sizeof(salt)) ||
+        !secure_random_bytes(password_hash, sizeof(password_hash))) {
+        memset(salt, 0, sizeof(salt));
+        memset(password_hash, 0, sizeof(password_hash));
+        return false;
+    }
+    const sqlite3_int64 now = (sqlite3_int64)time(NULL);
+    bool success = sqlite3_prepare_v2(g_database,
+        "INSERT INTO accounts(username, salt, password_hash, created_at) "
+        "VALUES(?1, ?2, ?3, ?4)", -1, &statement, NULL) == SQLITE_OK &&
+        sqlite3_bind_text(statement, 1, username, -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_blob(statement, 2, salt, (int)sizeof(salt),
+                          SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_blob(statement, 3, password_hash,
+                          (int)sizeof(password_hash), SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_int64(statement, 4, now) == SQLITE_OK &&
+        sqlite3_step(statement) == SQLITE_DONE;
+    sqlite3_finalize(statement);
+    statement = NULL;
+    if (success) {
+        *account_id = sqlite3_last_insert_rowid(g_database);
+        success = *account_id > 0;
+    }
+    if (success) {
+        success = sqlite3_prepare_v2(g_database,
+            "INSERT INTO firebase_identities(firebase_uid, account_id, created_at) "
+            "VALUES(?1, ?2, ?3)", -1, &statement, NULL) == SQLITE_OK &&
+            sqlite3_bind_text(statement, 1, firebase_uid, -1,
+                              SQLITE_TRANSIENT) == SQLITE_OK &&
+            sqlite3_bind_int64(statement, 2, *account_id) == SQLITE_OK &&
+            sqlite3_bind_int64(statement, 3, now) == SQLITE_OK &&
+            sqlite3_step(statement) == SQLITE_DONE;
+        sqlite3_finalize(statement);
+    }
+    memset(salt, 0, sizeof(salt));
+    memset(password_hash, 0, sizeof(password_hash));
+    return success;
+}
+
+static void handle_auth_firebase(int socket_fd, const char *request_body) {
+    char id_token[FIREBASE_ID_TOKEN_CAPACITY];
+    if (!get_form_field(request_body, "id_token", id_token, sizeof(id_token)) ||
+        !valid_firebase_id_token(id_token)) {
+        memset(id_token, 0, sizeof(id_token));
+        send_response(socket_fd, 400, "Bad Request", "ERR|INVALID_FIREBASE_TOKEN");
+        return;
+    }
+
+    char firebase_uid[FIREBASE_UID_CAPACITY];
+    const FirebaseVerificationStatus verification =
+        verify_firebase_id_token(id_token, firebase_uid);
+    memset(id_token, 0, sizeof(id_token));
+    if (verification == FIREBASE_VERIFY_NOT_CONFIGURED) {
+        send_response(socket_fd, 503, "Service Unavailable",
+                      "ERR|FIREBASE_NOT_CONFIGURED");
+        return;
+    }
+    if (verification == FIREBASE_VERIFY_INVALID) {
+        send_response(socket_fd, 401, "Unauthorized", "ERR|INVALID_FIREBASE_TOKEN");
+        return;
+    }
+    if (verification != FIREBASE_VERIFY_OK) {
+        send_response(socket_fd, 503, "Service Unavailable",
+                      "ERR|FIREBASE_UNAVAILABLE");
+        return;
+    }
+
+    char username[ACCOUNT_USERNAME_MAX_LENGTH + 1u];
+    char token[TOKEN_HEX_LENGTH + 1u] = "";
+    sqlite3_int64 account_id = 0;
+    pthread_mutex_lock(&g_database_mutex);
+    bool success = sqlite3_exec(g_database, "BEGIN IMMEDIATE", NULL, NULL,
+                                NULL) == SQLITE_OK;
+    if (success) {
+        success = get_or_create_firebase_account_locked(firebase_uid,
+                                                        &account_id, username);
+    }
+    if (success) {
+        success = create_account_session_locked(account_id, token);
+    }
+    if (success) {
+        success = sqlite3_exec(g_database, "COMMIT", NULL, NULL, NULL) == SQLITE_OK;
+    }
+    if (!success) {
+        (void)sqlite3_exec(g_database, "ROLLBACK", NULL, NULL, NULL);
+    }
+    pthread_mutex_unlock(&g_database_mutex);
+    memset(firebase_uid, 0, sizeof(firebase_uid));
+    if (!success) {
+        send_response(socket_fd, 500, "Internal Server Error", "ERR|ACCOUNT_SETUP");
+        return;
+    }
+    char response[160];
+    (void)snprintf(response, sizeof(response), "ACCOUNT|%s|%s", token, username);
     send_response(socket_fd, 200, "OK", response);
 }
 
@@ -2180,6 +2616,9 @@ static void route_request(int socket_fd, const HttpRequest *request) {
                strcmp(path, "/api/auth/login") == 0) {
         handle_auth_login(socket_fd, request->body);
     } else if (strcmp(request->method, "POST") == 0 &&
+               strcmp(path, "/api/auth/firebase") == 0) {
+        handle_auth_firebase(socket_fd, request->body);
+    } else if (strcmp(request->method, "POST") == 0 &&
                strcmp(path, "/api/auth/logout") == 0) {
         handle_auth_logout(socket_fd, request->body);
     } else if (strcmp(request->method, "POST") == 0 &&
@@ -2255,6 +2694,10 @@ static int parse_port(const char *text, int fallback) {
 }
 
 int main(void) {
+    if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+        (void)fprintf(stderr, "Firebase HTTPS client initialization failed\n");
+        return EXIT_FAILURE;
+    }
     (void)umask(0077);
     const char *bind_address = getenv("CHESS_BIND");
     if (bind_address == NULL || *bind_address == '\0') {

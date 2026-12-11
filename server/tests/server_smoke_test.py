@@ -37,6 +37,20 @@ def request(port: int, method: str, path: str, fields=None, expected: int = 200)
 
 
 def assert_account_and_puzzles(port: int) -> None:
+    request(
+        port, "POST", "/api/auth/firebase", {"id_token": "not-a-jwt"},
+        expected=400,
+    )
+    request(
+        port, "POST", "/api/auth/firebase",
+        {"id_token": "a" * 60 + "." + "b" * 40 + "." + "c" * 40},
+        expected=503,
+    )
+    request(
+        port, "POST", "/api/auth/register",
+        {"username": "g_" + "0" * 22, "password": "KnightForge!123"},
+        expected=400,
+    )
     registration = request(
         port, "POST", "/api/auth/register",
         {"username": "Smoke_User", "password": "KnightForge!123"},
@@ -140,6 +154,7 @@ def assert_voice_optional_without_relay() -> None:
 
     temporary_database = tempfile.TemporaryDirectory(prefix="knightforge-optional-")
     environment = os.environ.copy()
+    environment.pop("FIREBASE_WEB_API_KEY", None)
     for key in ("CHESS_STUN_URI", "CHESS_TURN_URIS", "CHESS_TURN_SECRET"):
         environment.pop(key, None)
     environment["CHESS_BIND"] = "127.0.0.1"
@@ -189,6 +204,7 @@ def main() -> None:
 
     temporary_database = tempfile.TemporaryDirectory(prefix="knightforge-smoke-")
     environment = os.environ.copy()
+    environment.pop("FIREBASE_WEB_API_KEY", None)
     environment["CHESS_BIND"] = "127.0.0.1"
     environment["CHESS_PORT"] = str(port)
     environment["CHESS_DB_PATH"] = str(Path(temporary_database.name) / "server.sqlite3")

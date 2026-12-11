@@ -1,5 +1,5 @@
 FROM gcc:14-bookworm AS build
-RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev libsqlite3-dev \
+RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev libsqlite3-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY server/chess_server.c /src/server/chess_server.c
@@ -8,11 +8,12 @@ COPY app/src/main/cpp/chess_engine.h /src/app/src/main/cpp/chess_engine.h
 RUN gcc -O2 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
     -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE \
     /src/server/chess_server.c /src/app/src/main/cpp/chess_engine.c \
-    -pie -Wl,-z,relro -Wl,-z,now -pthread -lcrypto -lsqlite3 \
+    -pie -Wl,-z,relro -Wl,-z,now -pthread -lcurl -lcrypto -lsqlite3 \
     -o /usr/local/bin/knightforge-server
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libssl3 libsqlite3-0 \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 libsqlite3-0 libcurl4 ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --no-create-home --uid 10001 chess \
     && mkdir -p /var/lib/knightforge \
