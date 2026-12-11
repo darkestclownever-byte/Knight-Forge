@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1081708046605",
+    "project_id": "knight-forge",
+    "storage_bucket": "knight-forge.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1081708046605:android:5ef2ea03e955f925156844",
+        "android_client_info": {
+          "package_name": "com.ultrahacker.knightforge"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1081708046605-14r6qnl1cjsv0q74alqjpt58lhu13iiv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ultrahacker.knightforge",
+            "certificate_hash": "4d2df7ddac12822ba336aa72f4bd24e8d8c50e0d"
+          }
+        },
+        {
+          "client_id": "1081708046605-8t7edo91gb741gu54jhtp5i93k481dso.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBtD_QrIfYKNH_uHlfAZEEWWBkFLLSLuXI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1081708046605-8t7edo91gb741gu54jhtp5i93k481dso.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
