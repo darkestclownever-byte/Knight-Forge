@@ -15,6 +15,11 @@ import java.util.concurrent.Executors;
 
 /** Copies Stockfish's verified CC0 NNUE network to app-private storage for the native engine. */
 final class StockfishBridge {
+    static {
+        // NativeActivity's native dlopen does not register JNI methods with this class loader.
+        System.loadLibrary("knightforge");
+    }
+
     private static final String TAG = "KnightForgeStockfish";
     private static final String NETWORK_FILE = "nn-1a298aa575a0.nnue";
     private static final String NETWORK_SHA256 =
