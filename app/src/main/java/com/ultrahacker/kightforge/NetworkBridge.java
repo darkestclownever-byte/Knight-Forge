@@ -4,14 +4,26 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.SignInButton;
+import com.google.android.gms.common.api.ApiException;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,7 +66,11 @@ public final class NetworkBridge {
     private static final String SERVER_URL_KEY = "server_url";
     private static final String ACCOUNT_TOKEN_KEY = "account_token";
     private static final String ACCOUNT_USERNAME_KEY = "account_username";
+    private static final String ACCOUNT_PROVIDER_KEY = "account_provider";
+    private static final String ACCOUNT_PROVIDER_PASSWORD = "password";
+    private static final String ACCOUNT_PROVIDER_GOOGLE = "google";
     public static final int REQUEST_MICROPHONE_PERMISSION = 7304;
+    public static final int REQUEST_GOOGLE_SIGN_IN = 7305;
     private static final int RESPONSE_LIMIT = 8192;
     private static final Object SESSION_LOCK = new Object();
     private static final Object EVENT_LOCK = new Object();
@@ -109,11 +125,13 @@ public final class NetworkBridge {
     private static volatile boolean microphonePermissionPending;
     private static volatile String accountToken = "";
     private static volatile String accountUsername = "";
+    private static volatile String accountProvider = ACCOUNT_PROVIDER_PASSWORD;
     private static volatile String currentPuzzleId = "";
     private static volatile boolean pendingPuzzleOpen;
     private static volatile long puzzleGeneration;
     private static volatile boolean accountDialogOpen;
     private static volatile boolean accountSubmissionPending;
+    private static volatile boolean googleSignInPending;
     private static volatile String pendingMicrophoneToken = "";
     private static volatile long pendingMicrophoneGeneration;
 
@@ -139,10 +157,17 @@ public final class NetworkBridge {
         }
         accountToken = preferences.getString(ACCOUNT_TOKEN_KEY, "");
         accountUsername = preferences.getString(ACCOUNT_USERNAME_KEY, "");
+        accountProvider = preferences.getString(ACCOUNT_PROVIDER_KEY,
+                ACCOUNT_PROVIDER_PASSWORD);
+        if (!ACCOUNT_PROVIDER_PASSWORD.equals(accountProvider) &&
+                !ACCOUNT_PROVIDER_GOOGLE.equals(accountProvider)) {
+            accountProvider = ACCOUNT_PROVIDER_PASSWORD;
+        }
         if (accountToken == null || !accountToken.matches("[0-9a-f]{64}") ||
                 accountUsername == null || accountUsername.isEmpty()) {
             accountToken = "";
             accountUsername = "";
+            accountProvider = ACCOUNT_PROVIDER_PASSWORD;
         }
         emit(EVENT_SERVER_URL, serverUrl);
         emit(EVENT_ACCOUNT_STATUS, accountToken.isEmpty()
@@ -502,10 +527,15 @@ public final class NetworkBridge {
             return;
         }
         if (!accountToken.isEmpty()) {
+            final boolean googleAccount =
+                    ACCOUNT_PROVIDER_GOOGLE.equals(accountProvider);
             activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
-                    .setTitle("Knight Forge account")
-                    .setMessage("Signed in as " + accountUsername + ". Puzzle solves today: " +
-                            "three free solves, tracked by the server.")
+                    .setTitle(googleAccount ? "Google account" : "Knight Forge account")
+                    .setMessage(googleAccount
+                            ? "Signed in with Google. Puzzle solves today: three free solves, " +
+                              "tracked by the server."
+                            : "Signed in as " + accountUsername + ". Puzzle solves today: " +
+                              "three free solves, tracked by the server.")
                     .setNegativeButton("Change account", (dialog, which) -> {
                         clearAccount(true);
                         showAccountCredentials(activity, false);
@@ -516,6 +546,165 @@ public final class NetworkBridge {
             return;
         }
         showAccountCredentials(activity, false);
+    }
+
+    public static void onActivityResult(Activity activity, int requestCode,
+                                        int resultCode, Intent data) {
+        if (requestCode != REQUEST_GOOGLE_SIGN_IN) {
+            return;
+        }
+        googleSignInPending = false;
+        if (activity == null || resultCode != Activity.RESULT_OK || data == null) {
+            failGoogleSignIn("GOOGLE SIGN IN CANCELLED");
+            return;
+        }
+
+        final GoogleSignInAccount googleAccount;
+        try {
+            googleAccount = GoogleSignIn.getSignedInAccountFromIntent(data)
+                    .getResult(ApiException.class);
+        } catch (ApiException | RuntimeException exception) {
+            failGoogleSignIn("GOOGLE SIGN IN FAILED");
+            return;
+        }
+        if (googleAccount == null || googleAccount.getIdToken() == null ||
+                googleAccount.getIdToken().isEmpty()) {
+            failGoogleSignIn("GOOGLE ID TOKEN UNAVAILABLE");
+            return;
+        }
+
+        try {
+            AuthCredential credential = GoogleAuthProvider.getCredential(
+                    googleAccount.getIdToken(), null);
+            FirebaseAuth.getInstance().signInWithCredential(credential)
+                    .addOnCompleteListener(activity, authTask -> {
+                        if (!authTask.isSuccessful()) {
+                            failGoogleSignIn("FIREBASE SIGN IN FAILED");
+                            return;
+                        }
+                        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+                        if (user == null) {
+                            failGoogleSignIn("FIREBASE ACCOUNT UNAVAILABLE");
+                            return;
+                        }
+                        user.getIdToken(false).addOnCompleteListener(activity, tokenTask -> {
+                            if (!tokenTask.isSuccessful() || tokenTask.getResult() == null ||
+                                    tokenTask.getResult().getToken() == null) {
+                                failGoogleSignIn("FIREBASE ID TOKEN UNAVAILABLE");
+                                return;
+                            }
+                            exchangeFirebaseAccount(tokenTask.getResult().getToken());
+                        });
+                    });
+        } catch (RuntimeException exception) {
+            failGoogleSignIn("FIREBASE SIGN IN FAILED");
+        }
+    }
+
+    private static boolean startGoogleSignIn(Activity activity) {
+        if (activity == null || accountSubmissionPending || googleSignInPending) {
+            return false;
+        }
+        try {
+            String webClientId = activity.getString(R.string.default_web_client_id);
+            if (webClientId.trim().isEmpty()) {
+                throw new IllegalStateException("Google OAuth web client is missing");
+            }
+            GoogleSignInClient client = createGoogleSignInClient(activity, webClientId);
+            Intent signInIntent = client.getSignInIntent();
+            googleSignInPending = true;
+            accountSubmissionPending = true;
+            activity.startActivityForResult(signInIntent, REQUEST_GOOGLE_SIGN_IN);
+            return true;
+        } catch (RuntimeException exception) {
+            failGoogleSignIn("GOOGLE SIGN IN NOT CONFIGURED");
+            return false;
+        }
+    }
+
+    private static GoogleSignInClient createGoogleSignInClient(
+            Activity activity, String webClientId) {
+        GoogleSignInOptions options = new GoogleSignInOptions.Builder(
+                GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(webClientId)
+                .requestEmail()
+                .build();
+        return GoogleSignIn.getClient(activity, options);
+    }
+
+    private static void failGoogleSignIn(String message) {
+        googleSignInPending = false;
+        accountSubmissionPending = false;
+        final boolean continueToPuzzles = pendingPuzzleOpen;
+        pendingPuzzleOpen = false;
+        if (continueToPuzzles) {
+            emit(EVENT_PUZZLE, "ERROR|" + message);
+        } else {
+            emit(EVENT_ERROR, message);
+        }
+    }
+
+    private static void exchangeFirebaseAccount(String idToken) {
+        if (idToken == null || idToken.isEmpty()) {
+            failGoogleSignIn("FIREBASE ID TOKEN UNAVAILABLE");
+            return;
+        }
+        final boolean continueToPuzzles = pendingPuzzleOpen;
+        NETWORK_EXECUTOR.execute(() -> {
+            try {
+                String response = request("POST", "/api/auth/firebase",
+                        "id_token=" + encode(idToken));
+                String[] fields = response.split("\\|", -1);
+                if (fields.length != 3 || !"ACCOUNT".equals(fields[0]) ||
+                        !fields[1].matches("[0-9a-f]{64}") ||
+                        !fields[2].matches("[A-Za-z0-9_]{3,24}")) {
+                    throw new IOException("INVALID GOOGLE ACCOUNT RESPONSE");
+                }
+                accountToken = fields[1];
+                accountUsername = "GOOGLE_ACCOUNT";
+                accountProvider = ACCOUNT_PROVIDER_GOOGLE;
+                accountSubmissionPending = false;
+                currentPuzzleId = "";
+                Activity current = activityReference.get();
+                if (current != null) {
+                    current.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                            .edit().putString(ACCOUNT_TOKEN_KEY, accountToken)
+                            .putString(ACCOUNT_USERNAME_KEY, accountUsername)
+                            .putString(ACCOUNT_PROVIDER_KEY, accountProvider).apply();
+                }
+                emit(EVENT_ACCOUNT_STATUS, accountUsername);
+                emit(EVENT_INFO, "GOOGLE ACCOUNT SIGNED IN");
+                if (continueToPuzzles && pendingPuzzleOpen) {
+                    pendingPuzzleOpen = false;
+                    requestPuzzleDeck();
+                }
+            } catch (IOException | IllegalArgumentException exception) {
+                accountSubmissionPending = false;
+                pendingPuzzleOpen = false;
+                String error = friendlyFirebaseAccountError(exception.getMessage());
+                if (continueToPuzzles) {
+                    emit(EVENT_PUZZLE, "ERROR|" + error);
+                } else {
+                    emit(EVENT_ERROR, error);
+                }
+            }
+        });
+    }
+
+    private static String friendlyFirebaseAccountError(String response) {
+        if (response != null && response.startsWith("ERR|FIREBASE_NOT_CONFIGURED")) {
+            return "SERVER GOOGLE LOGIN IS NOT CONFIGURED";
+        }
+        if (response != null && response.startsWith("ERR|FIREBASE_UNAVAILABLE")) {
+            return "GOOGLE AUTH SERVICE UNAVAILABLE";
+        }
+        if (response != null && response.startsWith("ERR|INVALID_FIREBASE_TOKEN")) {
+            return "GOOGLE LOGIN EXPIRED - TRY AGAIN";
+        }
+        if (response != null && response.startsWith("ERR|")) {
+            return "GOOGLE ACCOUNT SIGN IN FAILED";
+        }
+        return friendlyAccountError(response);
     }
 
     public static void openPuzzles() {
@@ -594,6 +783,11 @@ public final class NetworkBridge {
             int inset = (int) (20.0f * activity.getResources().getDisplayMetrics().density);
             fields.setPadding(inset, inset / 2, inset, 0);
 
+            SignInButton googleButton = new SignInButton(activity);
+            googleButton.setSize(SignInButton.SIZE_WIDE);
+            fields.addView(googleButton, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             EditText username = new EditText(activity);
             username.setSingleLine(true);
             username.setInputType(InputType.TYPE_CLASS_TEXT |
@@ -614,7 +808,8 @@ public final class NetworkBridge {
 
             AlertDialog dialog = new AlertDialog.Builder(activity)
                     .setTitle("Sign in to solve puzzles")
-                    .setMessage("Three free puzzle solves per UTC day. Progress is saved on the server.")
+                    .setMessage("Continue with Google or use a Knight Forge account. " +
+                            "Three free puzzle solves per UTC day; progress is saved on the server.")
                     .setView(fields)
                     .setNegativeButton("Cancel", (dismissed, which) -> { })
                     .setNeutralButton("Create account", (dismissed, which) ->
@@ -627,12 +822,17 @@ public final class NetworkBridge {
             dialog.setOnDismissListener(dismissed -> {
                 accountDialogOpen = false;
                 if (openedFromPuzzles && pendingPuzzleOpen && accountToken.isEmpty() &&
-                        !accountSubmissionPending) {
+                        !accountSubmissionPending && !googleSignInPending) {
                     pendingPuzzleOpen = false;
                     emit(EVENT_PUZZLE, "ERROR|SIGN IN REQUIRED");
                 }
             });
             dialog.show();
+            googleButton.setOnClickListener(view -> {
+                if (startGoogleSignIn(activity)) {
+                    dialog.dismiss();
+                }
+            });
         });
     }
 
@@ -663,13 +863,15 @@ public final class NetworkBridge {
                 }
                 accountToken = fields[1];
                 accountUsername = fields[2];
+                accountProvider = ACCOUNT_PROVIDER_PASSWORD;
                 accountSubmissionPending = false;
                 currentPuzzleId = "";
                 Activity current = activityReference.get();
                 if (current != null) {
                     current.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                             .edit().putString(ACCOUNT_TOKEN_KEY, accountToken)
-                            .putString(ACCOUNT_USERNAME_KEY, accountUsername).apply();
+                            .putString(ACCOUNT_USERNAME_KEY, accountUsername)
+                            .putString(ACCOUNT_PROVIDER_KEY, accountProvider).apply();
                 }
                 emit(EVENT_ACCOUNT_STATUS, accountUsername);
                 emit(EVENT_INFO, "ACCOUNT SIGNED IN");
@@ -692,16 +894,31 @@ public final class NetworkBridge {
 
     private static void clearAccount(boolean sendLogout) {
         final String oldToken = accountToken;
+        final String oldProvider = accountProvider;
         accountToken = "";
         accountUsername = "";
+        accountProvider = ACCOUNT_PROVIDER_PASSWORD;
         currentPuzzleId = "";
         pendingPuzzleOpen = false;
         accountSubmissionPending = false;
+        googleSignInPending = false;
         ++puzzleGeneration;
         Activity activity = activityReference.get();
+        if (ACCOUNT_PROVIDER_GOOGLE.equals(oldProvider)) {
+            FirebaseAuth.getInstance().signOut();
+            if (activity != null) {
+                try {
+                    String webClientId = activity.getString(R.string.default_web_client_id);
+                    createGoogleSignInClient(activity, webClientId).signOut();
+                } catch (RuntimeException ignored) {
+                    // Firebase local sign-out has already completed.
+                }
+            }
+        }
         if (activity != null) {
             activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().remove(ACCOUNT_TOKEN_KEY).remove(ACCOUNT_USERNAME_KEY).apply();
+                    .edit().remove(ACCOUNT_TOKEN_KEY).remove(ACCOUNT_USERNAME_KEY)
+                    .remove(ACCOUNT_PROVIDER_KEY).apply();
         }
         emit(EVENT_ACCOUNT_STATUS, "SIGNED_OUT");
         if (sendLogout && !oldToken.isEmpty()) {

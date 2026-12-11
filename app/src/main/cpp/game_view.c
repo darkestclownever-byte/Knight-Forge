@@ -50,6 +50,23 @@ typedef struct {
     GLint vertex_colors_uniform;
 } ShaderProgram;
 
+typedef struct {
+    int board_x;
+    int board_y;
+    int board_size;
+    float short_side;
+    float margin;
+    float button_y;
+    float button_height;
+    float second_row_y;
+    float second_row_height;
+    float gap;
+    float button_width;
+    float half_gap;
+    float half_width;
+    float promo_y;
+} UiLayout;
+
 static ShaderProgram g_shader;
 static Mesh g_cube_mesh;
 static Mesh g_cylinder_mesh;
@@ -264,6 +281,57 @@ static void make_camera_matrices(bool flipped, Mat4 view_projection) {
     mat4_perspective(projection, 48.0f, 1.0f, 0.1f, 40.0f);
     mat4_look_at(view, eye, center, up);
     mat4_multiply(view_projection, projection, view);
+}
+
+static void board_viewport(int width, int height, int *x, int *y, int *size) {
+    if (width <= 0 || height <= 0) {
+        if (x != NULL) {
+            *x = 0;
+        }
+        if (y != NULL) {
+            *y = 0;
+        }
+        if (size != NULL) {
+            *size = 0;
+        }
+        return;
+    }
+    const int view_size = width < height ? width : height;
+    const int vertical_space = height - view_size;
+    const int upward_bias = (int)lroundf((float)vertical_space * 0.20f);
+    if (x != NULL) {
+        *x = (width - view_size) / 2;
+    }
+    if (y != NULL) {
+        *y = vertical_space / 2 + upward_bias;
+    }
+    if (size != NULL) {
+        *size = view_size;
+    }
+}
+
+static bool make_ui_layout(int width, int height, UiLayout *layout) {
+    if (layout == NULL || width <= 0 || height <= 0) {
+        return false;
+    }
+    memset(layout, 0, sizeof(*layout));
+    board_viewport(width, height, &layout->board_x, &layout->board_y,
+                   &layout->board_size);
+    layout->short_side = (float)(width < height ? width : height);
+    layout->margin = fmaxf(14.0f, layout->short_side * 0.045f);
+    layout->button_y = fmaxf(38.0f, layout->short_side * 0.075f);
+    layout->button_height = 47.0f;
+    layout->second_row_height = 36.0f;
+    layout->gap = 8.0f;
+    layout->second_row_y = layout->button_y + layout->button_height + layout->gap;
+    layout->button_width = ((float)width - 2.0f * layout->margin -
+                            2.0f * layout->gap) / 3.0f;
+    layout->half_gap = 8.0f;
+    layout->half_width = ((float)width - 2.0f * layout->margin -
+                          layout->half_gap) / 2.0f;
+    layout->promo_y = (float)layout->board_y +
+        fmaxf(20.0f, layout->short_side * 0.028f);
+    return layout->button_width > 0.0f && layout->half_width > 0.0f;
 }
 
 static void mesh_add_vertex(Mesh *mesh, float x, float y, float z,
@@ -985,22 +1053,26 @@ static void ui_button(float x, float y, float width, float height,
                 primary ? button_primary_fill : button_fill);
     ui_add_rect(x + 1.0f, y + height - 3.0f, width - 2.0f, 2.0f,
                 button_accent);
+    const float text_width = fmaxf(1.0f, width - 12.0f);
+    const float label_unit = fminf(unit, text_width /
+        fmaxf(1.0f, ui_text_width(label, 1.0f)));
+    const float label_height = 6.78f * label_unit;
     ui_centered_text(label, x + width * 0.5f,
-                     y + (height - 7.0f * unit) * 0.5f + unit * 0.30f,
-                     unit, button_label);
+                     y + (height - label_height) * 0.5f,
+                     label_unit, button_label);
 }
 
 static void get_status_text(const GameViewState *state,
                             char *headline, size_t headline_capacity,
                             char *detail, size_t detail_capacity) {
     if (state == NULL || state->position == NULL) {
-        (void)snprintf(headline, headline_capacity, "%s", "KNIGHT FORGE");
-        (void)snprintf(detail, detail_capacity, "%s", "CHESS ON YOUR DEVICE");
+        (void)snprintf(headline, headline_capacity, "%s", "CHOOSE YOUR GAME");
+        (void)snprintf(detail, detail_capacity, "%s", "LOCAL BOTS / ONLINE CHESS");
         return;
     }
     const int side_to_move = state->position->side_to_move;
     if (state->menu_screen == VIEW_SCREEN_MAIN) {
-        (void)snprintf(headline, headline_capacity, "%s", "KNIGHT FORGE");
+        (void)snprintf(headline, headline_capacity, "%s", "CHOOSE YOUR GAME");
         if (state->account_username[0] != '\0') {
             (void)snprintf(detail, detail_capacity, "SIGNED IN: %.24s",
                            state->account_username);
@@ -1175,7 +1247,7 @@ static void get_status_text(const GameViewState *state,
 }
 
 static void draw_ui(const GameViewState *state, int width, int height,
-                    int square_view_y) {
+                    const UiLayout *layout) {
     static const GLfloat panel_fill[4] = {0.075f, 0.105f, 0.135f, 1.0f};
     static const GLfloat panel_border[4] = {0.27f, 0.32f, 0.34f, 1.0f};
     static const GLfloat gold[4] = {0.88f, 0.67f, 0.34f, 1.0f};
@@ -1183,55 +1255,74 @@ static void draw_ui(const GameViewState *state, int width, int height,
     static const GLfloat subtitle_color[4] = {0.57f, 0.68f, 0.69f, 1.0f};
     static const GLfloat hint_color[4] = {0.65f, 0.72f, 0.72f, 1.0f};
     static const GLfloat promo_background[4] = {0.07f, 0.10f, 0.13f, 1.0f};
-    const float short_side = (float)(width < height ? width : height);
-    const float title_unit = fmaxf(2.5f, short_side * 0.0090f);
-    const float subtitle_unit = fmaxf(1.8f, short_side * 0.0054f);
-    const float status_unit = fmaxf(2.0f, short_side * 0.0073f);
-    const float small_unit = fmaxf(1.8f, short_side * 0.0050f);
-    const float button_unit = fmaxf(2.0f, short_side * 0.0063f);
+    const float short_side = layout->short_side;
     const float center_x = (float)width * 0.5f;
-    const float margin = fmaxf(14.0f, short_side * 0.045f);
+    const float margin = layout->margin;
+    const float content_width = (float)width - 2.0f * margin;
+    const float title_unit = fminf(fmaxf(2.3f, short_side * 0.0075f),
+        content_width / fmaxf(1.0f, (float)strlen("KNIGHT FORGE") * 6.0f));
+    const float subtitle_unit = fminf(fmaxf(1.7f, short_side * 0.0044f),
+        content_width / fmaxf(1.0f, (float)strlen("PRIVATE ROOMS / QUICK MATCH") * 6.0f));
+    const float status_unit = fmaxf(1.8f, short_side * 0.0064f);
+    const float small_unit = fmaxf(1.5f, short_side * 0.0045f);
+    const float button_unit = fmaxf(1.8f, short_side * 0.0063f);
+    const int screen = state != NULL ? state->menu_screen : VIEW_SCREEN_MAIN;
     char headline[48];
     char detail[48];
     get_status_text(state, headline, sizeof(headline), detail, sizeof(detail));
 
-    ui_begin();
-    ui_add_rect(0.0f, (float)height - 97.0f, (float)width, 1.5f, panel_border);
-    ui_text("KNIGHT FORGE", margin, (float)height - 49.0f,
-            title_unit, title_white);
     const char *subtitle = "LOCAL BOTS / ONLINE CHESS";
     if (state != NULL && state->bot_game) {
         subtitle = "STOCKFISH ON DEVICE";
     } else if (state != NULL && state->puzzle_game) {
         subtitle = "TACTICS / DAILY PUZZLES";
-    } else if (state != NULL && state->menu_screen == VIEW_SCREEN_ONLINE) {
+    } else if (screen == VIEW_SCREEN_ONLINE) {
         subtitle = "PRIVATE ROOMS / QUICK MATCH";
     }
-    ui_text(subtitle, margin, (float)height - 73.0f,
-            subtitle_unit, subtitle_color);
-    ui_add_rect((float)width - margin - 46.0f,
-                (float)height - 54.0f, 46.0f, 2.0f, gold);
-
+    const float title_height = 6.78f * title_unit;
+    const float subtitle_height = 6.78f * subtitle_unit;
+    const float header_top = fmaxf(14.0f, short_side * 0.024f);
+    const float title_subtitle_gap = fmaxf(8.0f, short_side * 0.014f);
+    const float subtitle_card_gap = fmaxf(10.0f, short_side * 0.018f);
+    const float subtitle_top = header_top + title_height + title_subtitle_gap;
+    const float card_top = subtitle_top + subtitle_height + subtitle_card_gap;
+    const float card_width = content_width;
+    const float card_text_width = fmaxf(1.0f, card_width - 26.0f);
+    const float headline_unit = fminf(status_unit,
+        card_text_width / fmaxf(1.0f, (float)strlen(headline) * 6.0f));
+    const float detail_unit = fminf(small_unit,
+        card_text_width / fmaxf(1.0f, (float)strlen(detail) * 6.0f));
+    const float headline_height = 6.78f * headline_unit;
+    const float detail_height = 6.78f * detail_unit;
+    const float card_padding_top = 8.0f;
+    const float card_padding_bottom = 8.0f;
+    const float card_line_gap = 6.0f;
+    const float card_height = card_padding_top + headline_height + card_line_gap +
+                              detail_height + card_padding_bottom;
     const float card_x = margin;
-    const float card_width = (float)width - 2.0f * margin;
-    const float card_y = (float)height - 151.0f;
-    const float card_height = 54.0f;
+    const float card_y = (float)height - card_top - card_height;
+
+    ui_begin();
+    ui_text("KNIGHT FORGE", margin, (float)height - header_top - title_height,
+            title_unit, title_white);
+    ui_text(subtitle, margin,
+            (float)height - subtitle_top - subtitle_height,
+            subtitle_unit, subtitle_color);
+    ui_add_rect(margin,
+                (float)height - (subtitle_top + subtitle_height + 7.0f),
+                32.0f, 2.0f, gold);
     ui_add_rect(card_x, card_y, card_width, card_height, panel_border);
     ui_add_rect(card_x + 1.0f, card_y + 1.0f,
                 card_width - 2.0f, card_height - 2.0f, panel_fill);
     ui_add_rect(card_x + 1.0f, card_y + 1.0f, 3.0f,
                 card_height - 2.0f, gold);
-    const float headline_unit = fminf(status_unit,
-        (card_width - 26.0f) / fmaxf(1.0f, (float)strlen(headline) * 6.0f));
-    ui_centered_text(headline, center_x, card_y + 29.0f,
+    ui_centered_text(headline, center_x,
+                     card_y + card_height - card_padding_top - headline_height,
                      headline_unit, title_white);
-    ui_centered_text(detail, center_x, card_y + 10.0f,
-                     small_unit, subtitle_color);
+    ui_centered_text(detail, center_x, card_y + card_padding_bottom,
+                     detail_unit, subtitle_color);
 
-    const float board_bottom = (float)square_view_y;
-    const float hint_y = fmaxf(142.0f, board_bottom - 32.0f);
     const char *hint = "CHOOSE A GAME MODE ABOVE";
-    const int screen = state != NULL ? state->menu_screen : VIEW_SCREEN_MAIN;
     if (state != NULL) {
         if (state->bot_game) {
             hint = state->bot_thinking
@@ -1248,8 +1339,14 @@ static void draw_ui(const GameViewState *state, int width, int height,
                 ? "STOCKFISH UNAVAILABLE - RESTART APP"
                 : "STOCKFISH UCI ELO SETTINGS - DEVICE SPEED VARIES";
         } else if (screen == VIEW_SCREEN_PUZZLES) {
-            hint = state->message[0] != '\0'
-                ? state->message : "SIGN IN FOR THREE FREE SOLVES EACH DAY";
+            if (state->message[0] != '\0' &&
+                strcmp(state->message, "SIGN IN REQUIRED") != 0) {
+                hint = state->message;
+            } else if (state->account_username[0] != '\0') {
+                hint = "TAP NEXT TO LOAD A DAILY PUZZLE";
+            } else {
+                hint = "SIGN IN BELOW TO START DAILY PUZZLES";
+            }
         } else if (screen == VIEW_SCREEN_ONLINE) {
             switch (state->online_state) {
                 case ONLINE_CONNECTING: hint = "CONTACTING THE ONLINE SERVER"; break;
@@ -1279,18 +1376,25 @@ static void draw_ui(const GameViewState *state, int width, int height,
         }
     }
     const float hint_unit = fminf(small_unit,
-        ((float)width - 2.0f * margin) /
-        fmaxf(1.0f, (float)strlen(hint) * 6.0f));
-    ui_centered_text(hint, center_x, hint_y, hint_unit, hint_color);
+        content_width / fmaxf(1.0f, (float)strlen(hint) * 6.0f));
+    const float hint_height = 6.78f * hint_unit;
+    const float board_front_y = (float)layout->board_y + short_side * 0.16f;
+    const float controls_top_y = layout->second_row_y + layout->second_row_height;
+    const float hint_space = board_front_y - controls_top_y;
+    if (hint_space >= hint_height + 20.0f) {
+        const float hint_center_y = (board_front_y + controls_top_y) * 0.5f;
+        ui_centered_text(hint, center_x, hint_center_y - hint_height * 0.5f,
+                         hint_unit, hint_color);
+    }
 
-    const float button_y = 29.0f;
-    const float button_height = 47.0f;
-    const float second_row_y = 84.0f;
-    const float second_row_height = 36.0f;
-    const float gap = 8.0f;
-    const float button_width = ((float)width - 2.0f * margin - 2.0f * gap) / 3.0f;
-    const float half_gap = 8.0f;
-    const float half_width = ((float)width - 2.0f * margin - half_gap) / 2.0f;
+    const float button_y = layout->button_y;
+    const float button_height = layout->button_height;
+    const float second_row_y = layout->second_row_y;
+    const float second_row_height = layout->second_row_height;
+    const float gap = layout->gap;
+    const float button_width = layout->button_width;
+    const float half_gap = layout->half_gap;
+    const float half_width = layout->half_width;
     const bool online_lobby = state != NULL && screen == VIEW_SCREEN_ONLINE &&
         (state->online_state == ONLINE_LOBBY || state->online_state == ONLINE_ERROR);
     const bool waiting = state != NULL && screen == VIEW_SCREEN_ONLINE &&
@@ -1393,7 +1497,7 @@ static void draw_ui(const GameViewState *state, int width, int height,
 
     if (state != NULL && state->pending_promotion) {
         const float panel_x = margin;
-        const float panel_y = board_bottom + 20.0f;
+        const float panel_y = layout->promo_y;
         const float panel_width = (float)width - 2.0f * margin;
         const float panel_height = 100.0f;
         ui_add_rect(panel_x, panel_y, panel_width, panel_height, gold);
@@ -1450,16 +1554,15 @@ static void draw_ui(const GameViewState *state, int width, int height,
 }
 
 void view_render(const GameViewState *state, int width, int height) {
-    if (!g_view_ready || width <= 0 || height <= 0) {
+    UiLayout layout;
+    if (!g_view_ready || !make_ui_layout(width, height, &layout)) {
         return;
     }
     glClearColor(0.035f, 0.055f, 0.075f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    const int square_view_size = width < height ? width : height;
-    const int square_view_x = (width - square_view_size) / 2;
-    const int square_view_y = (height - square_view_size) / 2;
-    glViewport(square_view_x, square_view_y, square_view_size, square_view_size);
+    glViewport(layout.board_x, layout.board_y,
+               layout.board_size, layout.board_size);
     glEnable(GL_DEPTH_TEST);
     glUseProgram(g_shader.program);
 
@@ -1479,25 +1582,25 @@ void view_render(const GameViewState *state, int width, int height) {
 
     glDisable(GL_DEPTH_TEST);
     glViewport(0, 0, width, height);
-    draw_ui(state, width, height, square_view_y);
+    draw_ui(state, width, height, &layout);
 }
 
 ViewTap view_hit_test(float x, float y_from_top, int width, int height,
                       bool promotion_visible, const GameViewState *state) {
-    if (width <= 0 || height <= 0) {
+    UiLayout layout;
+    if (!make_ui_layout(width, height, &layout)) {
         return VIEW_TAP_NONE;
     }
     const float y = (float)height - y_from_top;
-    const float short_side = (float)(width < height ? width : height);
-    const float margin = fmaxf(14.0f, short_side * 0.045f);
-    const float button_y = 29.0f;
-    const float button_height = 47.0f;
-    const float second_row_y = 84.0f;
-    const float second_row_height = 36.0f;
-    const float gap = 8.0f;
-    const float button_width = ((float)width - 2.0f * margin - 2.0f * gap) / 3.0f;
-    const float half_gap = 8.0f;
-    const float half_width = ((float)width - 2.0f * margin - half_gap) / 2.0f;
+    const float margin = layout.margin;
+    const float button_y = layout.button_y;
+    const float button_height = layout.button_height;
+    const float second_row_y = layout.second_row_y;
+    const float second_row_height = layout.second_row_height;
+    const float gap = layout.gap;
+    const float button_width = layout.button_width;
+    const float half_gap = layout.half_gap;
+    const float half_width = layout.half_width;
     const int screen = state != NULL ? state->menu_screen : VIEW_SCREEN_MAIN;
     const int online_state = state != NULL ? state->online_state : ONLINE_LOBBY;
     const bool bot_game = state != NULL && state->bot_game;
@@ -1619,8 +1722,7 @@ ViewTap view_hit_test(float x, float y_from_top, int width, int height,
 
     if (promotion_visible) {
         const float panel_x = margin;
-        const float panel_y = (float)(height - (width < height ? width : height)) * 0.5f
-                            + 20.0f;
+        const float panel_y = layout.promo_y;
         const float panel_width = (float)width - 2.0f * margin;
         const float promo_gap = 6.0f;
         const float promo_width = (panel_width - 18.0f - 3.0f * promo_gap) / 4.0f;
@@ -1647,9 +1749,11 @@ int view_pick_square(float x, float y_from_top, int width, int height,
     if (!g_view_ready || width <= 0 || height <= 0) {
         return -1;
     }
-    const int square_view_size = width < height ? width : height;
-    const int square_view_x = (width - square_view_size) / 2;
-    const int square_view_y = (height - square_view_size) / 2;
+    int square_view_x = 0;
+    int square_view_y = 0;
+    int square_view_size = 0;
+    board_viewport(width, height, &square_view_x, &square_view_y,
+                   &square_view_size);
     const float y_bottom = (float)height - y_from_top;
     if (x < (float)square_view_x || x > (float)(square_view_x + square_view_size) ||
         y_bottom < (float)square_view_y ||
