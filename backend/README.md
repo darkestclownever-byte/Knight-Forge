@@ -23,14 +23,28 @@ cp .env.example .env
 npm start
 ```
 
-For protected endpoints, configure Application Default Credentials using the server's secret
-manager or a file outside Git via `GOOGLE_APPLICATION_CREDENTIALS`. Never put a service-account
-private key in the Flutter app, a committed `.env`, or chat. For local Auth Emulator testing, set
-`FIREBASE_AUTH_EMULATOR_HOST` and `FIREBASE_PROJECT_ID`.
+For local Auth Emulator testing, set `FIREBASE_AUTH_EMULATOR_HOST` and `FIREBASE_PROJECT_ID`.
+If this API later sends FCM notifications or calls privileged Firebase Admin APIs, provision a
+least-privilege service account on the server through its secret manager; do not put its private
+key in the Flutter app, a committed `.env`, or chat.
 
 The default API binds to `0.0.0.0:8080`. Put HTTPS/TLS in front of it with a reverse proxy (for
 example Caddy or Nginx) before exposing it publicly. The database defaults to
 `backend/data/knight-forge.sqlite`; that directory is ignored by Git.
+
+## Manual VPS deployment
+
+`.github/workflows/deploy_personal_api.yml` can deploy to Ubuntu/Debian over SSH when manually
+started from `main`. It uses the repository secrets `FIREBASE_PROJECT_ID`,
+`KNIGHTFORGE_API_BASE_URL`, `SERVER_HOST`, `SERVER_PORT`, `SERVER_USER`, and
+`SERVER_SSH_PRIVATE_KEY`. It also requires `SERVER_SSH_KNOWN_HOSTS`, which must contain the
+server's verified `known_hosts` entry; the workflow refuses to disable SSH host-key checking.
+
+The SSH user must have passwordless sudo for the installer. The workflow installs Node 24, the API
+as a systemd service, Nginx, and Certbot; `KNIGHTFORGE_API_BASE_URL` must be an HTTPS DNS name
+pointing to the VPS, and inbound ports 80/443 must reach it for certificate issuance. It does not
+need a Firebase service-account key for ID-token verification. It does not configure DNS or a
+cloud-provider firewall.
 
 ## Endpoints in this milestone
 

@@ -1,0 +1,126 @@
+name: Deploy personal API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-personal-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Ubuntu/Debian VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate settings and deploy over pinned SSH
+        shell: bash
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          KNIGHTFORGE_API_BASE_URL: ${{ secrets.KNIGHTFORGE_API_BASE_URL }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+          SERVER_SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          : "${FIREBASE_PROJECT_ID:?Missing repository secret FIREBASE_PROJECT_ID}"
+          : "${KNIGHTFORGE_API_BASE_URL:?Missing repository secret KNIGHTFORGE_API_BASE_URL}"
+          : "${SERVER_HOST:?Missing repository secret SERVER_HOST}"
+          : "${SERVER_PORT:?Missing repository secret SERVER_PORT}"
+          : "${SERVER_USER:?Missing repository secret SERVER_USER}"
+          : "${SERVER_SSH_PRIVATE_KEY:?Missing repository secret SERVER_SSH_PRIVATE_KEY}"
+          : "${SERVER_SSH_KNOWN_HOSTS:?Add the verified SSH host-key entry as SERVER_SSH_KNOWN_HOSTS}"
+
+          [[ "$FIREBASE_PROJECT_ID" =~ ^[a-z0-9-]{3,63}$ ]]
+          [[ "$SERVER_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$SERVER_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$SERVER_PORT" =~ ^[0-9]{1,5}$ ]]
+          (( SERVER_PORT > 0 && SERVER_PORT < 65536 ))
+
+          API_DOMAIN="$(python3 - <<'PY'
+          import ipaddress
+          import os
+          import sys
+          from urllib.parse import urlsplit
+
+          url = urlsplit(os.environ['KNIGHTFORGE_API_BASE_URL'])
+          if url.scheme != 'https' or not url.hostname or url.username or url.password:
+              sys.exit('KNIGHTFORGE_API_BASE_URL must be an HTTPS URL with a DNS hostname.')
+          if url.path not in ('', '/') or url.query or url.fragment:
+              sys.exit('KNIGHTFORGE_API_BASE_URL must be the origin only, without path/query/fragment.')
+          try:
+              ipaddress.ip_address(url.hostname)
+          except ValueError:
+              print(url.hostname)
+          else:
+              sys.exit('Use a DNS name for HTTPS; a bare IP address cannot receive this certificate.')
+          PY
+          )"
+
+          mkdir -m 700 -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$SERVER_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh/id_ed25519"
+          printf '%s\n' "$SERVER_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/ssh/id_ed25519" "$RUNNER_TEMP/ssh/known_hosts"
+          ssh-keygen -y -P '' -f "$RUNNER_TEMP/ssh/id_ed25519" >/dev/null
+
+          if [[ "$SERVER_PORT" == 22 ]]; then
+            known_host_query="$SERVER_HOST"
+          else
+            known_host_query="[$SERVER_HOST]:$SERVER_PORT"
+          fi
+          ssh-keygen -F "$known_host_query" -f "$RUNNER_TEMP/ssh/known_hosts" >/dev/null || {
+            echo 'SERVER_SSH_KNOWN_HOSTS does not contain the configured server/port.' >&2
+            exit 1
+          }
+
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" \
+            clone --depth 1 --branch main \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/source"
+          unset auth_header
+
+          mkdir -m 700 -p "$RUNNER_TEMP/deploy"
+          tar -czf "$RUNNER_TEMP/deploy/backend.tar.gz" \
+            --exclude='backend/.env' \
+            --exclude='backend/data' \
+            --exclude='backend/node_modules' \
+            -C "$RUNNER_TEMP/source" backend
+          cp "$RUNNER_TEMP/source/backend/deploy/install-ubuntu.sh" \
+            "$RUNNER_TEMP/deploy/install-ubuntu.sh"
+          chmod 700 "$RUNNER_TEMP/deploy/install-ubuntu.sh"
+          printf 'HOST=127.0.0.1\nPORT=8080\nDATABASE_PATH=/var/lib/knight-forge-api/knightforge.sqlite\nFIREBASE_PROJECT_ID=%s\n' \
+            "$FIREBASE_PROJECT_ID" > "$RUNNER_TEMP/deploy/knightforge-api.env"
+          chmod 600 "$RUNNER_TEMP/deploy/knightforge-api.env"
+
+          ssh_options=(-i "$RUNNER_TEMP/ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts" \
+            -p "$SERVER_PORT")
+          scp_options=(-i "$RUNNER_TEMP/ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts" \
+            -P "$SERVER_PORT")
+          ssh "${ssh_options[@]}" "$SERVER_USER@$SERVER_HOST" \
+            'mkdir -m 700 -p /tmp/knightforge-api-deploy'
+          scp "${scp_options[@]}" "$RUNNER_TEMP/deploy/backend.tar.gz" \
+            "$RUNNER_TEMP/deploy/install-ubuntu.sh" \
+            "$RUNNER_TEMP/deploy/knightforge-api.env" \
+            "$SERVER_USER@$SERVER_HOST:/tmp/knightforge-api-deploy/"
+          ssh "${ssh_options[@]}" "$SERVER_USER@$SERVER_HOST" \
+            "sudo -n bash /tmp/knightforge-api-deploy/install-ubuntu.sh '$SERVER_USER' '$API_DOMAIN'"
+
+          api_url="${KNIGHTFORGE_API_BASE_URL%/}"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+            --retry-connrefused "$api_url/healthz" >/dev/null
+          echo 'Knight Forge API health check passed.'
