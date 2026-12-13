@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo 'Run this installer as root (the deploy workflow uses passwordless sudo).' >&2
+  echo 'Run this installer as root (the manual SSH deployment uses passwordless sudo).' >&2
   exit 1
 fi
 if [[ "$#" -ne 2 ]]; then

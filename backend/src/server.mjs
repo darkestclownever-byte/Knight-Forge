@@ -19,9 +19,9 @@ async function verifyFirebaseIdToken(token) {
     throw new HttpError(503, 'Set FIREBASE_PROJECT_ID before using authenticated endpoints.');
   }
   if (!firebaseAuth) {
-    const options = { projectId };
-    if (!process.env.FIREBASE_AUTH_EMULATOR_HOST) options.credential = applicationDefault();
-    const app = initializeApp(options, 'knight-forge-personal-api');
+    // ID tokens are verified with Firebase's public signing certificates and project ID.
+    // A service-account credential is only needed for privileged Admin operations, not verification.
+    const app = initializeApp({ projectId }, 'knight-forge-personal-api');
     firebaseAuth = getAuth(app);
   }
   const decodedToken = await firebaseAuth.verifyIdToken(token);
