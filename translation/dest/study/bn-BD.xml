@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="private">ব্যাক্তিগত</string>
+  <string name="myStudies">আমার অধ্যায়ন</string>
+  <string name="studiesIContributeTo">যেসকল অধ্যায়নে আমার অবদান রয়েছে</string>
+  <string name="myPublicStudies">জনসাধারনকৃত আমার অধ্যায়নগুলো</string>
+  <string name="myPrivateStudies">আমার ব্যাক্তিগত অধ্যায়ন</string>
+  <string name="myFavoriteStudies">আমার পছন্দের অধ্যায়ন</string>
+  <string name="whatAreStudies">অধ্যায়ন কি?</string>
+  <string name="allStudies">সকল অধ্যায়নগুলি</string>
+  <string name="studiesCreatedByX">অধ্যায়ন তৈরি করেছেন %s</string>
+  <string name="noneYet">আপাতত নেই।</string>
+  <string name="hot">গরমাগরম</string>
+  <string name="dateAddedNewest">তৈরির তারিখ (সবচেয়ে নতুন)</string>
+  <string name="dateAddedOldest">তৈরির তারিখ (সবচেয়ে পুরনো)</string>
+  <string name="recentlyUpdated">সাম্প্রতিক হালনাগাদকৃত</string>
+  <string name="mostPopular">সবচেয়ে জনপ্রিয়</string>
+  <string name="alphabetical">বর্ণানুক্রমিক</string>
+  <string name="addNewChapter">নতুন অধ্যায় যোগ করুন</string>
+  <plurals name="nbChapters">
+    <item quantity="one">%sটি অধ্যায়</item>
+    <item quantity="other">%sটি অধ্যায়</item>
+  </plurals>
+  <plurals name="nbGames">
+    <item quantity="one">%sটি খেলা</item>
+    <item quantity="other">%sটি খেলা</item>
+  </plurals>
+  <string name="addMembers">সদস্য যোগ করুন</string>
+  <plurals name="nbMembers">
+    <item quantity="one">%s জন সদস্য</item>
+    <item quantity="other">%s জন সদস্য</item>
+  </plurals>
+  <string name="inviteToTheStudy">স্টাডিতে আমন্ত্রণ জানান</string>
+  <string name="pleaseOnlyInvitePeopleYouKnow">দয়া করে যাদের আপনি জানেন তাদের এবং যারা সক্রিয়ভাবে যোগদান করতে চায়, কেবল তাদেরকেই আমন্ত্রন জানান।</string>
+  <string name="searchByUsername">ইউজারনেম দ্বারা খুঁজুন</string>
+  <string name="spectator">দর্শক</string>
+  <string name="contributor">অবদানকারী</string>
+  <string name="youAreNowASpectator">আপনি এখন দর্শক</string>
+  <string name="pgnTags">PGN ট্যাগ</string>
+  <string name="like">পছন্দ করা</string>
+  <string name="newTag">নতুন ট্যাগ</string>
+  <string name="theChapterIsTooShortToBeAnalysed">এনালাইসিস করার জন্য চ্যাপ্টারটা খুব ছোট</string>
+  <string name="onlyContributorsCanRequestAnalysis">শুধুমাত্র স্টাডি\'টার কন্ট্রিবিউটররাই কম্পিউটার এনালাইসিস এর রিকোয়েস্ট করতে পারবে।</string>
+  <string name="playing">খেলছে</string>
+  <string name="next">পরের ধাপ</string>
+  <string name="cloneStudy">ডুপ্লিকেট/নকল করবেন</string>
+  <string name="studyPgn">অধ্যায়ন PGN আকারে</string>
+  <string name="open">ওপেন</string>
+  <string name="saveChapter">অধ্যায় সেভ করুন</string>
+  <string name="clearAnnotations">টীকা মুছে ফেলুন</string>
+  <string name="clearVariations">ধরণগুলো মুছে ফেলুন</string>
+  <string name="deleteChapter">অধ্যায় মুছে ফেলুন</string>
+  <string name="deleteThisChapter">এই অধ্যায়টি মুছে ফেলুন। এখান থেকে ফেরা অসম্ভব!</string>
+  <string name="clearAllCommentsInThisChapter">এই অধ্যায়ের সব মন্তব্য, চিহ্ণ কিংবা আকৃতিগুলো মুছে ফেলুন</string>
+  <string name="rightUnderTheBoard">বোর্ডের ঠিক নিচে</string>
+  <string name="noPinnedComment">কোনটিই নয়</string>
+  <string name="normalAnalysis">সাধারণ বিশ্লেষণ</string>
+  <string name="hideNextMoves">পরবর্তী চালগুলো লুকান</string>
+  <string name="interactiveLesson">অংশগ্রহণমূলক পাঠ</string>
+  <string name="chapterX">অধ্যায় %s</string>
+  <string name="empty">খালি</string>
+  <string name="startFromInitialPosition">প্রথম অবস্থান থেকে শুরু করুন</string>
+  <string name="editor">সম্পাদনা</string>
+  <string name="startFromCustomPosition">নির্দিষ্ট অবস্থান থেকে শুরু করুন</string>
+  <string name="loadAGameByUrl">URL থেকে খেলা লোড করুন</string>
+  <string name="loadAPositionFromFen">FEN থেকে একটি অবস্থান লোড করুন</string>
+  <string name="loadAGameFromPgn">PGN থেকে খেলা লোড করুন</string>
+  <string name="automatic">স্বয়ংক্রিয়</string>
+  <string name="urlOfTheGame">খেলাগুলোর URL, লাইনপ্রতি একটি</string>
+  <string name="createChapter">অধ্যায় তৈরি করুন</string>
+  <string name="createStudy">স্টাডি তৈরি করুন</string>
+  <string name="editStudy">স্টাডি সম্পাদনা করুন</string>
+  <string name="visibility">দৃশ্যমানতা</string>
+  <string name="public">পাবলিক</string>
+  <string name="unlisted">প্রাইভেট</string>
+  <string name="inviteOnly">কেবল আমন্ত্রনভিত্তিক</string>
+  <string name="allowCloning">ক্লোন করার অনুমতি দিন</string>
+  <string name="nobody">কেউ না</string>
+  <string name="onlyMe">শুধু আমি</string>
+  <string name="contributors">অবদানকারীরা</string>
+  <string name="members">সদস্যবৃন্দ</string>
+  <string name="everyone">সবাই</string>
+  <string name="enableSync">সাইনক চালু করুন</string>
+  <string name="yesKeepEveryoneOnTheSamePosition">সবাইকে একই অবস্থানে রাখুন</string>
+  <string name="noLetPeopleBrowseFreely">না: মানুষকে মুক্তভাবে ব্রাউজ করতে দিন</string>
+  <string name="pinnedStudyComment">পিন করা স্টাডি মন্তব্য</string>
+  <string name="start">শুরু করুন</string>
+  <string name="clearChat">চ্যাট পরিষ্কার করুন</string>
+  <string name="deleteTheStudyChatHistory">স্টাডি চ্যাটের ইতিহাস মুছে ফেলবেন? এটা কিন্তু ফিরে আসবে না!</string>
+  <string name="deleteStudy">স্টাডি মুছে ফেলুন</string>
+  <string name="confirmDeleteStudy" comment="%s is replaced with the name of the study">পুরো স্টাডিটি মুছে ফেলবেন? এখান থেকে ফেরা সম্ভব নয়! নিশ্চিত করতে স্টাডির নামটি লিখুন: %s</string>
+  <string name="whereDoYouWantToStudyThat">আপনি কোথায় এটা চর্চা করবেন?</string>
+  <string name="goodMove">ভালো চাল</string>
+  <string name="brilliantMove">অসাধারণ চাল</string>
+  <string name="interestingMove">আগ্রহোদ্দীপক চাল</string>
+  <string name="dubiousMove" comment="dubiousMove&#10;A questionable move.">অনিশ্চিত চাল</string>
+  <string name="onlyMove" comment="onlyMove&#10;The only possible move. This is a label that can be placed in a study of a past game. It may not technically be the only move, but the only feasible one.">একমাত্র সম্ভাব্য চাল</string>
+  <string name="zugzwang" comment="zugzwang&#10;What zugzwang is: https://lichess.org/practice/intermediate-tactics/zugzwang/9cKgYrHb/ybYJ9gNa&#10;&#10;This specific string is a label that can be applied to a position in a study, to indicate one side is in zugzwang.">যুগযোয়াং</string>
+  <string name="equalPosition">সমান অবস্থান</string>
+  <string name="unclearPosition" comment="unclearPosition&#10;It is unclear who is winning or losing.">অনিশ্চিত অবস্থান</string>
+  <string name="whiteIsSlightlyBetter">সাদা একটু বেশি ভালো</string>
+  <string name="blackIsSlightlyBetter">কালো একটু বেশি ভালো</string>
+  <string name="whiteIsBetter">সাদা ভালো</string>
+  <string name="blackIsBetter">কালো ভালো</string>
+  <string name="whiteIsWinning">সাদা জিতছে</string>
+  <string name="blackIsWinning">কালো জিতছে</string>
+  <string name="novelty" comment="novelty&#10;&#10;A move in the opening that has not been played before.&#10;https://en.wikipedia.org/wiki/Glossary_of_chess#theoretical_novelty">নোভেল্টি</string>
+  <string name="development" comment="development&#10;Used in studies - shows that the player made a developing move (e.g. pushing pawns to open their bishops in the opening).">উন্নয়ন</string>
+  <string name="initiative">উদ্যোগ</string>
+  <string name="attack" comment="attack&#10;A label that can be applied to a position in a Lichess study. Noun.">আক্রমণ</string>
+  <string name="counterplay" comment="counterplay&#10;A label that can be applied to a position in a Lichess study. Noun.&#10;&#10;Generally describes a defending player who is under attack, and makes an attacking move elsewhere.">পাল্টা আক্রমণ</string>
+  <string name="timeTrouble" comment="timeTrouble&#10;A label that can be applied to a position in a Lichess study. Noun. Indicates that a player had little time to think and make this move (clock was running low).">সময়ের সমস্যা</string>
+  <string name="withCompensation" comment="withCompensation&#10;&#10;Compensation is the short-term positional advantage a player has in exchange for typically material disadvantage. Short term advantages involve initiative and attack.&#10;https://en.wikipedia.org/wiki/Compensation_(chess)">ক্ষতিপূরণ সহ</string>
+  <string name="withTheIdea" comment="withTheIdea&#10;A label that can be applied to a position in a Lichess study. Noun.&#10;&#10;Shows that the player was following the theory around an opening, even after the initial opening moves.">এই আইডিয়ার সাথে</string>
+  <string name="nextChapter">পরবর্তী অধ্যায়</string>
+  <string name="prevChapter">পূর্ববর্তী অধ্যায়</string>
+  <string name="studyActions">স্টাডির কাজগুলো</string>
+  <string name="topics">বিষয়</string>
+  <string name="myTopics">আমার বিষয়</string>
+  <string name="popularTopics">জনপ্রিয় বিষয়</string>
+  <string name="manageTopics">বিষয়গুলো ব্যবস্থাপনা করুন</string>
+  <string name="back">পিছনে</string>
+  <string name="playAgain">আবার খেলুন</string>
+  <string name="whatWouldYouPlay">এই পজিশনে আপনি কী খেলতেন?</string>
+  <string name="youCompletedThisLesson">অভিনন্দন! এই পাঠটি শেষ হয়েছে।</string>
+  <string name="perPage">%s প্রতি পেজে</string>
+  <string name="getTheTour">সাহায্য লাগবে? ঘুরে দেখুন!</string>
+  <string name="welcomeToLichessStudyTitle">লিচেস স্টাডিতে স্বাগতম!</string>
+  <string name="welcomeToLichessStudyText">&lt;br&gt;&lt;br&gt; একটি যৌথ বিশ্লেষণ বোর্ড। এটা ব্যবহার করে &lt;brr&gt; গেম বিশ্লেষণ ও টীকা দিতে, বন্ধুদের সাথে &lt;br&gt; অবস্থান নিয়ে আলোচনা করতে, আর অবশ্যই দাবা শিখতে পারবেন! &lt;br&gt;&lt;br&gt; একটি শক্তিশালী হাতিয়ার। আমরা একটু সময় নিয়ে এটা কীভাবে কাজ করে তা দেখি।</string>
+  <string name="sharedAndSaveTitle" comment="As in: shared with other members and saved to database">শেয়ার এবং সেভ করা হয়েছে</string>
+</resources>

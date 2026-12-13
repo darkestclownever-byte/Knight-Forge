@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">Hola, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">Que has estat fent aquest any?</string>
+	<string name="initTitle">Quin any d\'escacs que has tingut!</string>
+	<string name="noGamesText">No has jugat cap partida aquest any.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">I has guanyat %s partides!</string>
+	<string name="gamesNextQuestion">Que t\'ha portat fins aquí?</string>
+	<string name="timeHowManyMoves">Quants moviments has fet durat aquest temps?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s moviment jugat</item>
+		<item quantity="other">%s moviments jugats</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">Això són %s de fusta moguda!</string>
+	<string name="movesStandardPiecesWeight">Les peces estàndard pesen normalment 40g cada una</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s moviment</item>
+		<item quantity="other">%s moviments</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s gram</item>
+		<item quantity="other">%s grams</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s quilogram</item>
+		<item quantity="other">%s quilograms</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">és com has començat el %s de les teves partides amb blanques</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">Gràcies per votar %s problema.</item>
+		<item quantity="other">Gràcies per votar %s problemes.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">També has ajudat a etiquetar %s d\'ells.</string>
+	<string name="sourcesTitle">Com trobes les teves partides?</string>
+	<string name="perfsTitle">Quins controls de temps i variants has jugat?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s anuncis i rastrejadors carregats</string>
+	<string name="malwareNoSell">Nosaltres no venem les teves dades personals</string>
+	<string name="malwareNoAbuse">No utilitzem el teu dispositiu en contra teu</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s partides jugades al Lliches al %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s d\'elles han estat teves.</string>
+	<string name="thanksTitle">Gràcies per jugar a Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">Un plaer que hagis estat aquí. Que tinguis un feliç %s!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">dedicat a jugar</string>
+	<string name="shareableMostPlayedOpponent">oponent més jugat</string>
+	<string name="shareableFavouriteVariant">variant preferida</string>
+	<string name="shareableFavouriteTimeControl">control de temps preferit</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s problema resolt</item>
+		<item quantity="other">%s problemes resolts</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">El teu resum del %s esta disponible!</string>
+</resources>

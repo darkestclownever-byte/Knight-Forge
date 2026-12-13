@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">ສະບາຍດີ, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">ປີນີ້ເຈົ້າເປັນແນວໃດແດ່?</string>
+	<string name="initTitle">ປີແຫ່ງໝາກຮຸກທີ່ຍອດຢ້ຽມຂອງເຈົ້າ!</string>
+	<string name="noGamesText">ເຈົ້າບໍ່ໄດ້ຫຼິ້ນເກມໃດເລີຍໃນປີນີ້.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">ແລະ ເຈົ້າຊະນະ %s!</string>
+	<string name="gamesNextQuestion">ຕ້ອງເຮັດແນວໃດຈຶ່ງຈະໄປເຖິງຈຸດນັ້ນໄດ້?</string>
+	<string name="timeHowManyMoves">ເຈົ້າເດີນໝາກໄປທັງໝົດຈັກຄັ້ງໃນຊ່ວງເວລານັ້ນ?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="other">ເດີນໝາກໄປ %s ຄັ້ງ</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">ນັ້ນຄືການຍູ້ໄມ້ທີ່ມີນ້ຳໜັກເຖິງ %s!</string>
+	<string name="movesStandardPiecesWeight">ໝາກຮຸກມາດຕະຖານແຕ່ລະໂຕມີນ້ຳໜັກປະມານ 40 ກຣາມ</string>
+	<plurals name="nbMoves">
+		<item quantity="other">%s ຕາ</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="other">%s ກຣາມ</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="other">%s ກິໂລກຣາມ</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">ແມ່ນວິທີທີ່ເຈົ້າເລີ່ມຕົ້ນ %s ຂອງເກມທີ່ເຈົ້າຫຼິ້ນເປັນຝ່າຍຂາວ</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="other">ຂອບໃຈທີ່ຮ່ວມລົງຄະແນນໃຫ້ກັບ %s ປິດສະໜາ.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">ເຈົ້າຍັງໄດ້ຊ່ວຍຕິດແທັກໃຫ້ອີກ %s ອັນ.</string>
+	<string name="sourcesTitle">ເຈົ້າຫາເກມຫຼິ້ນຈາກໃສ?</string>
+	<string name="perfsTitle">ເຈົ້າຫຼິ້ນດ້ວຍການຄວບຄຸມເວລາ ແລະ ຮູບແບບໃດແດ່?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">ໂຫຼດໂຄສະນາ ແລະ ຕົວຕິດຕາມ %s ອັນ</string>
+	<string name="malwareNoSell">ພວກເຮົາບໍ່ໄດ້ຂາຍຂໍ້ມູນສ່ວນຕົວຂອງເຈົ້າ</string>
+	<string name="malwareNoAbuse">ພວກເຮົາບໍ່ໄດ້ໃຊ້ລະບົບອຸປະກອນຂອງເຈົ້າໃນທາງທີ່ບໍ່ດີ</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">ມີເກມທີ່ຫຼິ້ນໃນ Lichess ທັງໝົດ %1$s ເກມ ໃນປີ %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s ໃນນັ້ນແມ່ນເກມຂອງເຈົ້າ.</string>
+	<string name="thanksTitle">ຂອບໃຈທີ່ຫຼິ້ນໃນ Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">ພວກເຮົາດີໃຈທີ່ມີເຈົ້າຢູ່ທີ່ນີ້. ຂໍໃຫ້ເປັນປີ %s ທີ່ດີ!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">ໃຊ້ເວລາຫຼິ້ນ</string>
+	<string name="shareableMostPlayedOpponent">ຄູ່ແຂ່ງທີ່ຫຼິ້ນນຳຫຼາຍທີ່ສຸດ</string>
+	<string name="shareableFavouriteVariant">ຮູບແບບທີ່ມັກທີ່ສຸດ</string>
+	<string name="shareableFavouriteTimeControl">ການຄວບຄຸມເວລາທີ່ມັກທີ່ສຸດ</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="other">ແກ້ປິດສະໜາໄປແລ້ວ %s ອັນ</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">ຂໍ້ມູນສະຫຼຸບ %s ຂອງທ່ານພ້ອມແລ້ວ!</string>
+</resources>

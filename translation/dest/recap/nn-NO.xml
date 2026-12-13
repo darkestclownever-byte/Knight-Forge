@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">Hei, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">Kva har du gjort dette året?</string>
+	<string name="initTitle">Litt av eit sjakkår du kan sjå tilbake på!</string>
+	<string name="noGamesText">Dette året spelte du ingen sjakkparti.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">Og du vann %s!</string>
+	<string name="gamesNextQuestion">Korleis enda du opp her?</string>
+	<string name="timeHowManyMoves">Kor mange trekk spelte du på denne tida?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s trekk spelt</item>
+		<item quantity="other">%s trekk spelt</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">Det er %s tre flytta på!</string>
+	<string name="movesStandardPiecesWeight">Ei standardbrikke har ei vekt på omlag 40 gram</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s trekk</item>
+		<item quantity="other">%s trekk</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s gram</item>
+		<item quantity="other">%s gram</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s kilogram</item>
+		<item quantity="other">%s kilogram</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">er korleis du starta %s av partia med kvite brikker</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">Takk for at du røysta på %s oppgåve.</item>
+		<item quantity="other">Takk for at du røysta på %s oppgåver.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">Du hjelpte også til med å merka %s av dei.</string>
+	<string name="sourcesTitle">Kvar fann du parti?</string>
+	<string name="perfsTitle">Kva tidskontrollar og variantar spelte du?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s annonsar og \"trackers\" er lasta opp</string>
+	<string name="malwareNoSell">Vi har ikkje selt personopplysningane dine</string>
+	<string name="malwareNoAbuse">Vi har ikkje brukt eininga di mot deg</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s parti er spelt på Lichess i %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s av partia var dine.</string>
+	<string name="thanksTitle">Takk for at du spela på Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">Vi er glade for at du er her. Ha eit flott %s!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">total speletid</string>
+	<string name="shareableMostPlayedOpponent">mest spelte motspelar</string>
+	<string name="shareableFavouriteVariant">favorittvariant</string>
+	<string name="shareableFavouriteTimeControl">favorittidskontroll</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s sjakknøtt løyst</item>
+		<item quantity="other">%s sjakknøtter løyst</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">Oppsummeringa di for %s er klar!</string>
+</resources>

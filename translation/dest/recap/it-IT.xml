@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">Ciao, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">Com\'è andata quest\'anno?</string>
+	<string name="initTitle">Che anno di scacchi hai avuto!</string>
+	<string name="noGamesText">Non hai giocato nessuna partita quest\'anno.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">E hai vinto %s!</string>
+	<string name="gamesNextQuestion">Che cosa è stato necessario per raggiungere questo obiettivo?</string>
+	<string name="timeHowManyMoves">Quante mosse hai giocato in tutto questo tempo?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s mossa giocata</item>
+		<item quantity="other">%s mosse giocate</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">Sono %s di legno che hai spinto!</string>
+	<string name="movesStandardPiecesWeight">I pezzi classici pesano circa 40g ciascuno</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s mossa</item>
+		<item quantity="other">%s mosse</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s grammo</item>
+		<item quantity="other">%s grammi</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s chilogrammo</item>
+		<item quantity="other">%s chilogrammi</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">è come hai iniziato %s delle tue partite da bianco</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">Grazie per aver votato in %s puzzle</item>
+		<item quantity="other">Grazie per aver votato in %s puzzle</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">Hai anche aiutato a distinguere %s di quelli.</string>
+	<string name="sourcesTitle">Dove hai trovato le partite?</string>
+	<string name="perfsTitle">Che tipo di partite a tempo e varianti hai giocato?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s annunci e tracker caricati</string>
+	<string name="malwareNoSell">Non abbiamo venduto i tuoi dati personali</string>
+	<string name="malwareNoAbuse">Non abbiamo usato il tuo dispositivo contro di te</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s partite giocate su Lichess nel %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">Il %s di partite erano tue.</string>
+	<string name="thanksTitle">Grazie per aver giocato su Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">Siamo contenti che tu sia qui. Ti auguriamo un buon %s!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">passate a giocare</string>
+	<string name="shareableMostPlayedOpponent">avversario sfidato più volte</string>
+	<string name="shareableFavouriteVariant">variante preferita</string>
+	<string name="shareableFavouriteTimeControl">modalità a tempo preferita</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s problema risolto</item>
+		<item quantity="other">%s problemi risolti</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">Il riassunto del tuo %s è pronto!</string>
+</resources>

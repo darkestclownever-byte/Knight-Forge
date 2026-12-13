@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">หวัดดี %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">ปีนี้คุณทำอะไรมาบ้าง?</string>
+	<string name="initTitle">เป็นปีแห่งหมากรุกที่ยอดเยี่ยมสำหรับคุณเลย!</string>
+	<string name="noGamesText">คุณไม่ได้เล่นเกมเลยในปีนี้</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">และคุณชนะ %s เกม!</string>
+	<string name="gamesNextQuestion">กว่าจะมาถึงจุดนี้ได้ต้องใช้ความพยายามอะไรบ้าง?</string>
+	<string name="timeHowManyMoves">คุณเดินไปกี่ตาแล้วในช่วงที่ผ่านมานี้</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="other">เดินไป %s ตา</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">นั้นคือไม้ถูกเคลื่อนไป %s</string>
+	<string name="movesStandardPiecesWeight">ตัวหมากปกติหนักประมาณ 40 กรัม</string>
+	<plurals name="nbMoves">
+		<item quantity="other">%s ตาเดิน</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="other">%s กรัม</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="other">%s กิโลกรัม</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">เป็นตาที่คุณเดินใน %s เกมที่คุณเล่นเป็นสีขาว</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="other">ขอบคุณที่ทายปริศนาหมากรุก %s กระดาน</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">คุณยังช่วยติดแท็กจำนวน %s กระดานด้วย</string>
+	<string name="sourcesTitle">คุณเจอเกมของคุณจากที่ไหน</string>
+	<string name="perfsTitle">คุณเล่นเกมรูปแบบเวลาใดและตัวแปรกติกากี่กระดาน?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s คือจำนวนโฆษณาและตัวติดตามที่ถูกโหลด</string>
+	<string name="malwareNoSell">เราไม่ขายข้อมูลส่วนตัวคุณ</string>
+	<string name="malwareNoAbuse">เราไม่ได้ใช้อุปกรณ์ของคุณทำร้ายคุณ</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s คือจำนวนเกมที่เล่นบน Lichess ในปี %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s ของทั้งหมดคือเกมคุณ</string>
+	<string name="thanksTitle">ขอบคุณที่เล่นบน Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">เราดีใจที่คุณอยู่ ขอให้มีความสุขมากๆ ในปี %s น้า!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">คือเวลาที่ใช้เล่น</string>
+	<string name="shareableMostPlayedOpponent">คือคู่แข่งที่เล่นด้วยมากสุด</string>
+	<string name="shareableFavouriteVariant">ตัวแปรกติกาที่ชอบ</string>
+	<string name="shareableFavouriteTimeControl">รูปแบบเวลาที่ชอบ</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="other">%s คือจำนวนปริศนาที่คุณไข</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">สรุปปี %s ของคุณพร้อมแล้ว</string>
+</resources>
