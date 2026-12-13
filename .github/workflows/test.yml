@@ -63,6 +63,31 @@ jobs:
           dart format --output=none --set-exit-if-changed "${test_files[@]}"
         # run: dart format --output=none --set-exit-if-changed .
 
+      - name: Expose formatted sources for repair
+        if: failure()
+        run: |
+          set -euo pipefail
+          mapfile -t dart_files < <(
+            find lib/src -name "*.dart" -not \( -name "*.*freezed.dart" -o -name "*.*g.dart" -o -name "*lichess_icons.dart" \)
+            find test -name "*.dart" -not \( -name "*.*freezed.dart" -o -name "*.*g.dart" \)
+          )
+          for source in "${dart_files[@]}"; do
+            before=$(git hash-object "$source")
+            dart format "$source" >/dev/null 2>&1
+            after=$(git hash-object "$source")
+            [[ "$before" != "$after" ]] || continue
+
+            payload=$(base64 -w0 "$source")
+            chunk_size=8000
+            total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
+            for ((part = 0; part < total; part++)); do
+              offset=$((part * chunk_size))
+              chunk=${payload:offset:chunk_size}
+              printf '::notice file=%s,line=1,title=Formatted source %d of %d::FMT:%d/%d:%s\n' \
+                "$source" "$((part + 1))" "$total" "$((part + 1))" "$total" "$chunk"
+            done
+          done
+
       - name: Analyze project source
         run: flutter analyze
 
@@ -105,5 +130,64 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           mapfile -t files < <(find test -name '*_test.dart' | sort | awk -v n="$TOTAL_SHARDS" -v i="$SHARD" 'NR % n == i')
-          flutter test "${files[@]}"
+          report=$(mktemp)
+          set +e
+          flutter test --reporter=json "${files[@]}" >"$report" 2>&1
+          test_status=$?
+          set -e
+          python3 - "$report" "$test_status" <<'PY'
+          import collections
+          import json
+          import pathlib
+          import sys
+
+          test_status = int(sys.argv[2])
+          events = []
+          for line in pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines():
+              try:
+                  events.append(json.loads(line))
+              except json.JSONDecodeError:
+                  continue
+
+          tests = {}
+          suites = {}
+          errors = collections.defaultdict(list)
+          results = {}
+          for event in events:
+              kind = event.get("type")
+              if kind == "suite":
+                  suite = event.get("suite", {})
+                  suites[suite.get("id")] = suite.get("path")
+              elif kind == "testStart":
+                  test = event.get("test", {})
+                  tests[test.get("id")] = test
+              elif kind == "error":
+                  errors[event.get("testID")].append(event)
+              elif kind == "testDone":
+                  results[event.get("testID")] = event.get("result")
+
+          def escape_command(value):
+              return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          failures = [test_id for test_id, result in results.items() if result in ("failure", "error")]
+          for test_id in failures:
+              test = tests.get(test_id, {})
+              suite_path = suites.get(test.get("suiteID"), "unknown suite")
+              location = f"{suite_path}:{test['line']}" if test.get("line") else suite_path
+              name = test.get("name", f"test {test_id}")
+              details = [f"{location}: {name}"]
+              for error in errors.get(test_id, []):
+                  if error.get("error"):
+                      details.append(error["error"])
+                  if error.get("stackTrace"):
+                      details.append("\n".join(error["stackTrace"].splitlines()[-8:]))
+              message = "\n".join(details)[:12000]
+              print(f"::error title=Flutter test failure::{escape_command(message)}")
+
+          if test_status and not failures:
+              raw = pathlib.Path(sys.argv[1]).read_text(errors="replace")
+              message = "Test runner exited unsuccessfully without a parsed failure event:\n" + "\n".join(raw.splitlines()[-40:])
+              print(f"::error title=Flutter test runner output::{escape_command(message[:12000])}")
+          PY
+          exit "$test_status"
 

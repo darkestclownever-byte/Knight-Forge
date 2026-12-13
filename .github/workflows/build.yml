@@ -117,7 +117,39 @@ jobs:
       - name: Code generation
         run: dart run build_runner build
 
-      - run: flutter build ${{ matrix.target }}
+      - name: Build Flutter target
+        shell: bash
+        run: |
+          set +e
+          build_log=$(mktemp)
+          flutter build ${{ matrix.target }} >"$build_log" 2>&1
+          build_status=$?
+          cat "$build_log"
+          if [[ "$build_status" -ne 0 ]]; then
+            python3 - "$build_log" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          pattern = re.compile(
+              r"error:|^Error\b|FAILURE:|BUILD FAILED|Execution failed|Exception|Could not|Unable to|No such file|failed to|^\s*e: file:",
+              re.IGNORECASE,
+          )
+          matches = [index for index, line in enumerate(lines) if pattern.search(line)]
+          if matches:
+              selected = set()
+              for index in matches[-20:]:
+                  selected.update(range(max(0, index - 1), min(len(lines), index + 4)))
+              diagnostic = "\n".join(f"{index + 1}: {lines[index]}" for index in sorted(selected))
+          else:
+              diagnostic = "\n".join(lines[-80:])
+          diagnostic = diagnostic[-12000:]
+          diagnostic = diagnostic.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Flutter build diagnostics::{diagnostic}")
+          PY
+          fi
+          exit "$build_status"
 
       - name: Upload debug APK
         if: github.event_name == 'workflow_dispatch' && matrix.target == 'apk --debug'
