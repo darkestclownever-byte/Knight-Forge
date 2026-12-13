@@ -53,14 +53,20 @@ if ! node_is_new_enough; then
 fi
 
 node_bin="$(command -v node)"
-install -d -o "$deploy_user" -g "$deploy_user" "$app_dir" "$data_dir"
+deploy_group="$(id -gn "$deploy_user")"
+deploy_home="$(getent passwd "$deploy_user" | cut -d: -f6)"
+if [[ -z "$deploy_home" ]]; then
+  echo 'Could not determine the deploy user home directory.' >&2
+  exit 1
+fi
+install -d -o "$deploy_user" -g "$deploy_group" "$app_dir" "$data_dir"
 find "$app_dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
 tar -xzf "$staging_dir/backend.tar.gz" -C "$app_dir" --strip-components=1
-chown -R "$deploy_user:$deploy_user" "$app_dir"
-chown "$deploy_user:$deploy_user" "$data_dir"
-install -o root -g "$deploy_user" -m 0640 "$staging_dir/knightforge-api.env" /etc/knightforge-api.env
+chown -R "$deploy_user:$deploy_group" "$app_dir"
+chown "$deploy_user:$deploy_group" "$data_dir"
+install -o root -g "$deploy_group" -m 0640 "$staging_dir/knightforge-api.env" /etc/knightforge-api.env
 
-runuser -u "$deploy_user" -- bash -c "cd '$app_dir' && npm ci --omit=dev"
+runuser -u "$deploy_user" -- env HOME="$deploy_home" npm --prefix "$app_dir" ci --omit=dev
 
 cat > "/etc/systemd/system/${service_name}.service" <<UNIT
 [Unit]
@@ -71,7 +77,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=${deploy_user}
-Group=${deploy_user}
+Group=${deploy_group}
 WorkingDirectory=${app_dir}
 EnvironmentFile=/etc/knightforge-api.env
 ExecStart=${node_bin} ${app_dir}/src/server.mjs
@@ -107,7 +113,8 @@ NGINX
 ln -sfn /etc/nginx/sites-available/knightforge-api /etc/nginx/sites-enabled/knightforge-api
 nginx -t
 systemctl daemon-reload
-systemctl enable --now "$service_name"
+systemctl enable "$service_name"
+systemctl restart "$service_name"
 systemctl enable --now nginx
 systemctl reload nginx
 

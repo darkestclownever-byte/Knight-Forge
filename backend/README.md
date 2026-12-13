@@ -34,17 +34,19 @@ example Caddy or Nginx) before exposing it publicly. The database defaults to
 
 ## Manual VPS deployment
 
-`.github/workflows/deploy_personal_api.yml` can deploy to Ubuntu/Debian over SSH when manually
-started from `main`. It uses the repository secrets `FIREBASE_PROJECT_ID`,
+`.github/workflows/deploy_personal_api.yml` deploys the exact commit selected in GitHub Actions to
+an Ubuntu/Debian server over SSH. It uses repository secrets `FIREBASE_PROJECT_ID`,
 `KNIGHTFORGE_API_BASE_URL`, `SERVER_HOST`, `SERVER_PORT`, `SERVER_USER`, and
-`SERVER_SSH_PRIVATE_KEY`. It also requires `SERVER_SSH_KNOWN_HOSTS`, which must contain the
-server's verified `known_hosts` entry; the workflow refuses to disable SSH host-key checking.
+`SERVER_SSH_PRIVATE_KEY`. It also requires `SERVER_SSH_KNOWN_HOSTS` as a repository secret or
+variable: add the server's verified `known_hosts` entry. The workflow refuses to disable SSH
+host-key checking. Use an unencrypted, dedicated deploy key for `SERVER_SSH_PRIVATE_KEY`.
 
 The SSH user must have passwordless sudo for the installer. The workflow installs Node 24, the API
-as a systemd service, Nginx, and Certbot; `KNIGHTFORGE_API_BASE_URL` must be an HTTPS DNS name
+as a systemd service, Nginx, and Certbot; `KNIGHTFORGE_API_BASE_URL` must be an HTTPS DNS origin
 pointing to the VPS, and inbound ports 80/443 must reach it for certificate issuance. It does not
 need a Firebase service-account key for ID-token verification. It does not configure DNS or a
-cloud-provider firewall.
+cloud-provider firewall. Run the workflow only after the deployment workflow is available on the
+default branch, then select the commit/branch you intend to deploy.
 
 ## Endpoints in this milestone
 

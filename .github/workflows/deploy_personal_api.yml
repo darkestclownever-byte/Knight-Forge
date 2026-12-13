@@ -16,6 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check out the exact commit selected for deployment
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Test backend
+        working-directory: backend
+        run: npm ci && npm test
+
       - name: Validate settings and deploy over pinned SSH
         shell: bash
         env:
@@ -25,10 +42,10 @@ jobs:
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
-          SERVER_SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
-          GITHUB_TOKEN: ${{ github.token }}
+          SERVER_SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS || vars.SERVER_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+          trap 'rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/deploy"' EXIT
 
           : "${FIREBASE_PROJECT_ID:?Missing repository secret FIREBASE_PROJECT_ID}"
           : "${KNIGHTFORGE_API_BASE_URL:?Missing repository secret KNIGHTFORGE_API_BASE_URL}"
@@ -36,7 +53,7 @@ jobs:
           : "${SERVER_PORT:?Missing repository secret SERVER_PORT}"
           : "${SERVER_USER:?Missing repository secret SERVER_USER}"
           : "${SERVER_SSH_PRIVATE_KEY:?Missing repository secret SERVER_SSH_PRIVATE_KEY}"
-          : "${SERVER_SSH_KNOWN_HOSTS:?Add the verified SSH host-key entry as SERVER_SSH_KNOWN_HOSTS}"
+          : "${SERVER_SSH_KNOWN_HOSTS:?Add a verified known_hosts entry as repository secret or variable SERVER_SSH_KNOWN_HOSTS}"
 
           [[ "$FIREBASE_PROJECT_ID" =~ ^[a-z0-9-]{3,63}$ ]]
           [[ "$SERVER_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
@@ -56,9 +73,23 @@ jobs:
           if url.path not in ('', '/') or url.query or url.fragment:
               sys.exit('KNIGHTFORGE_API_BASE_URL must be the origin only, without path/query/fragment.')
           try:
-              ipaddress.ip_address(url.hostname)
+              https_port = url.port
           except ValueError:
-              print(url.hostname)
+              sys.exit('KNIGHTFORGE_API_BASE_URL contains an invalid port.')
+          if https_port not in (None, 443):
+              sys.exit('KNIGHTFORGE_API_BASE_URL must use the standard HTTPS port 443.')
+          hostname = url.hostname
+          labels = hostname.split('.')
+          if len(hostname) > 253 or len(labels) < 2 or any(
+              not label or len(label) > 63 or not label[0].isalnum() or not label[-1].isalnum()
+              or any(not char.isascii() or not (char.isalnum() or char == '-') for char in label)
+              for label in labels
+          ):
+              sys.exit('KNIGHTFORGE_API_BASE_URL must use a valid ASCII DNS name (punycode is OK).')
+          try:
+              ipaddress.ip_address(hostname)
+          except ValueError:
+              print(hostname)
           else:
               sys.exit('Use a DNS name for HTTPS; a bare IP address cannot receive this certificate.')
           PY
@@ -80,19 +111,13 @@ jobs:
             exit 1
           }
 
-          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" \
-            clone --depth 1 --branch main \
-            "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/source"
-          unset auth_header
-
           mkdir -m 700 -p "$RUNNER_TEMP/deploy"
           tar -czf "$RUNNER_TEMP/deploy/backend.tar.gz" \
             --exclude='backend/.env' \
             --exclude='backend/data' \
             --exclude='backend/node_modules' \
-            -C "$RUNNER_TEMP/source" backend
-          cp "$RUNNER_TEMP/source/backend/deploy/install-ubuntu.sh" \
+            -C "$GITHUB_WORKSPACE" backend
+          cp "$GITHUB_WORKSPACE/backend/deploy/install-ubuntu.sh" \
             "$RUNNER_TEMP/deploy/install-ubuntu.sh"
           chmod 700 "$RUNNER_TEMP/deploy/install-ubuntu.sh"
           printf 'HOST=127.0.0.1\nPORT=8080\nDATABASE_PATH=/var/lib/knight-forge-api/knightforge.sqlite\nFIREBASE_PROJECT_ID=%s\n' \
