@@ -266,12 +266,12 @@ class KnightForgeApiClient {
     final puzzlesFuture = puzzles(limit: 100);
     final tournamentsFuture = tournaments(status: 'open');
     final studiesFuture = studies();
-    final health = await healthFuture;
+    final apiHealth = await healthFuture;
     final puzzleRows = await puzzlesFuture;
     final tournamentRows = await tournamentsFuture;
     final studyRows = await studiesFuture;
     return KnightForgeApiOverview(
-      health: health,
+      health: apiHealth,
       puzzleCount: puzzleRows.length,
       openTournamentCount: tournamentRows.length,
       visibleStudyCount: studyRows.length,
@@ -309,7 +309,10 @@ final knightForgeApiBaseUriProvider = Provider<Uri>((Ref ref) {
 final knightForgeIdTokenProvider = Provider<KnightForgeIdTokenProvider?>((Ref ref) {
   final auth = ref.watch(knightForgeFirebaseAuthProvider);
   if (auth == null) return null;
-  return () => auth.currentUser?.getIdToken();
+  return () async {
+    final user = auth.currentUser;
+    return user == null ? null : await user.getIdToken();
+  };
 }, name: 'KnightForgeIdTokenProvider');
 
 final knightForgeHttpClientProvider = Provider<http.Client>((Ref ref) {
