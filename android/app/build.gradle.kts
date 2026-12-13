@@ -62,9 +62,7 @@ android {
             )
             signingConfig = signingConfigs.getByName("release")
         }
-        debug {
-            applicationIdSuffix = ".debug"
-        }
+        // Debug and release share the same application ID and Firebase Android app.
     }
 
     dependenciesInfo {
