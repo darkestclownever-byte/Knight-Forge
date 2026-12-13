@@ -71,12 +71,9 @@ jobs:
             find lib/src -name "*.dart" -not \( -name "*.*freezed.dart" -o -name "*.*g.dart" -o -name "*lichess_icons.dart" \)
             find test -name "*.dart" -not \( -name "*.*freezed.dart" -o -name "*.*g.dart" \)
           )
+          dart format "${dart_files[@]}" >/dev/null 2>&1
           for source in "${dart_files[@]}"; do
-            before=$(git hash-object "$source")
-            dart format "$source" >/dev/null 2>&1
-            after=$(git hash-object "$source")
-            [[ "$before" != "$after" ]] || continue
-
+            git diff --quiet -- "$source" && continue
             payload=$(base64 -w0 "$source")
             chunk_size=8000
             total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
