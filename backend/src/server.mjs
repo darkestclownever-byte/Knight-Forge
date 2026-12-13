@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { createApiHandler, HttpError } from './api.mjs';
 import { createStore } from './store.mjs';
