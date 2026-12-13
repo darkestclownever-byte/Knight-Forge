@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">Ahoj, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">Co jste dělali tento rok?</string>
+	<string name="initTitle">Měli jste rok plný šachů!</string>
+	<string name="noGamesText">Letos jsi nehrál jsi žádnou šachovou hru.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">A vyhrál jsi %s!</string>
+	<string name="gamesNextQuestion">Jak jste toho dosáhli?</string>
+	<string name="timeHowManyMoves">Kolik tahů jste za celou tuhle dobu hráli?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s zahraný tah</item>
+		<item quantity="few">%s zahraných tahů</item>
+		<item quantity="many">%s zahraných tahů</item>
+		<item quantity="other">%s zahraných tahů</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">To je, jakoby jste táhli %s dřeva!</string>
+	<string name="movesStandardPiecesWeight">Běžné figurky váží asi 40g každá</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s tah</item>
+		<item quantity="few">%s tahy</item>
+		<item quantity="many">%s tahů</item>
+		<item quantity="other">%s tahy</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s gram</item>
+		<item quantity="few">%s gramů</item>
+		<item quantity="many">%s gram</item>
+		<item quantity="other">%s gram</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s kilogram</item>
+		<item quantity="few">%s kilogramů</item>
+		<item quantity="many">%s kilogramů</item>
+		<item quantity="other">%s kilogramů</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">takto jste začali %s her jako bílý</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">Děkujeme za hlasování o %s úloze.</item>
+		<item quantity="few">Děkujeme za hlasování o %s úlohách.</item>
+		<item quantity="many">Děkujeme za hlasování o %s úlohách.</item>
+		<item quantity="other">Děkujeme za hlasování o %s úlohách.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">Také jste pomohli oštítkovat %s z nich.</string>
+	<string name="sourcesTitle">Kde jste hledali hry?</string>
+	<string name="perfsTitle">Jaké časové tempo a varianty jste hráli?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s reklam a trackerů načteno</string>
+	<string name="malwareNoSell">Neprodávali jsme vaše osobní údaje</string>
+	<string name="malwareNoAbuse">Nepoužili jsme vaše zařízení proti vám</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s her zahraných na Lichessu v roce %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s z nich bylo vašich.</string>
+	<string name="thanksTitle">Děkujeme za hraní na Lichess!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">Jsme moc rádi, že jste tady. Mějte krásný %s!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">tráveno hraním</string>
+	<string name="shareableMostPlayedOpponent">nejhranější soupeř</string>
+	<string name="shareableFavouriteVariant">oblíbená varianta</string>
+	<string name="shareableFavouriteTimeControl">oblíbené časové tempo</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s úloha vyřešena</item>
+		<item quantity="few">%s úloh vyřešeno</item>
+		<item quantity="many">%s úloh vyřešeno</item>
+		<item quantity="other">%s úloh vyřešeno</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">Váš recap %s je připraven!</string>
+</resources>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">नमस्कार, %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">तुम्ही ह्या वर्षी काय केले?</string>
+	<string name="initTitle">तुमचे हे वर्ष बुद्धिबळमय होते!</string>
+	<string name="noGamesText">तुम्ही ह्या वर्षी काहीच खेळ खेळले नाही.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">आणि %s तुम्ही जिंकलात!</string>
+	<string name="gamesNextQuestion">पण इथपर्यंत पोहोचायला तुम्हाला काय करावे लागले?</string>
+	<string name="timeHowManyMoves">ह्या वेळात तुम्ही किती चाले खेळली?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s चाल खेळली</item>
+		<item quantity="other">%s चाले खेळल्या</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">तुम्ही %s लाकूड ढकलले!</string>
+	<string name="movesStandardPiecesWeight">प्रमाण सोंगट्यांचे वजन ४० ग्रॅम असते</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s चाल</item>
+		<item quantity="other">%s चाले</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s ग्राम</item>
+		<item quantity="other">%s ग्रॅम</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s किलोग्राम</item>
+		<item quantity="other">%s किलोग्रॅम</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">ने तुम्ही तुमच्या खेळाची सुरुवात पांढऱ्या रंगात %s वेळी केली</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">%s कोडीमध्ये आपले मत दिल्याबद्दल धन्यवाद.</item>
+		<item quantity="other">%s कोड्यांमध्ये आपले मत दिल्याबद्दल धन्यवाद.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">तुम्ही %s कोड्यांना टॅग करण्यात हि मदत केली.</string>
+	<string name="sourcesTitle">तुम्हाला खेळ कसे भेटले?</string>
+	<string name="perfsTitle">तुम्ही किती वेळ नियंत्रणाचे व प्रकारचे खेळ खेळले?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s जाहिराती व गुप्तचर भारले</string>
+	<string name="malwareNoSell">आम्ही तुमचे वैयक्तिक गोष्टी विकल्या नाहीत</string>
+	<string name="malwareNoAbuse">आम्ही तुमचं साधन तुमच्या विरुद्ध वापरले नाही</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">Lichess वर %1$s खेळ खेळले गेले %2$s मध्ये</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s तुमचे होते.</string>
+	<string name="thanksTitle">Lichess मध्ये खेळण्यास धन्यवाद!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">तुम्हाला बघून आम्ही प्रसन्न झालो, तुमचे %s सुखमय हो!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">खेळण्यात घालवले</string>
+	<string name="shareableMostPlayedOpponent">सर्वात जास्त खेळलेला प्रतिस्पर्धी  </string>
+	<string name="shareableFavouriteVariant">आवडता प्रकार</string>
+	<string name="shareableFavouriteTimeControl">आवडता वेळ नियंत्रण</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s कोडी सोडवली</item>
+		<item quantity="other">%s कोड्या सोडवल्या</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">तुमचे %s संक्षेप तयार आहे</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="hourlyRapidArena">Schnällschach Arena schtündlich</string>
+  <string name="hourlyRapid">Schnällschach schtündlich</string>
+  <string name="hourlyXArena">%s Arena schtündlich</string>
+  <string name="hourlyX">%s schtündlich</string>
+  <string name="dailyRapidArena">Schnällschach Arena täglich</string>
+  <string name="dailyRapid">Schnällschach täglich</string>
+  <string name="dailyClassicalArena">Klassisch Arena täglich</string>
+  <string name="dailyClassical">Klassisch täglich</string>
+  <string name="dailyXArena">%s Arena täglich</string>
+  <string name="dailyX">%s täglich</string>
+  <string name="easternRapidArena">Schnällschach Arena öschtlich</string>
+  <string name="easternRapid">Schnällschach öschtlich</string>
+  <string name="easternClassicalArena">Klassik Arena öschtlich</string>
+  <string name="easternClassical">Klassisch öschtlich</string>
+  <string name="easternXArena">%s Arena öschtlich</string>
+  <string name="easternX">%s öschtlich</string>
+  <string name="weeklyRapidArena">Schnällschach Arena wüchentlich</string>
+  <string name="weeklyRapid">Schnällschach wüchentlich</string>
+  <string name="weeklyClassicalArena">Klassisch Arena wüchentlich</string>
+  <string name="weeklyClassical">Klassisch wüchentlich</string>
+  <string name="weeklyXArena">%s Arena wüchentlich</string>
+  <string name="weeklyX">%s wüchentlich</string>
+  <string name="monthlyRapidArena">Schnällschach Arena monetlich</string>
+  <string name="monthlyRapid">Schnällschach monetlich</string>
+  <string name="monthlyClassicalArena">Klassisch Arena monetlich</string>
+  <string name="monthlyClassical">Klassisch monetlich</string>
+  <string name="monthlyXArena">%s Arena monetlich</string>
+  <string name="monthlyX">%s monetlich</string>
+  <string name="yearlyRapidArena">Schnällschach Arena jährlich</string>
+  <string name="yearlyRapid">Jährlichs Schnällschach</string>
+  <string name="yearlyClassicalArena">Klassisch Arena jährlich</string>
+  <string name="yearlyClassical">Klassisch jährlich</string>
+  <string name="yearlyXArena">%s-Arena jährlich</string>
+  <string name="yearlyX">Jährlichs %s</string>
+  <string name="rapidShieldArena">Schnällschach Wanderpris Arena</string>
+  <string name="rapidShield">Schnällschach Wanderpris</string>
+  <string name="classicalShieldArena">Klassisch Wanderpris Arena</string>
+  <string name="classicalShield">Klassisch Wanderpris</string>
+  <string name="xShieldArena">%s Wanderpris Arena</string>
+  <string name="xShield">%s Wanderpris</string>
+  <string name="xTeamBattle">%s Team Kampf</string>
+  <string name="eliteXArena">Elite %s Arena</string>
+  <string name="eliteX">Elite %s</string>
+  <string name="xArena">%s Arena</string>
+</resources>

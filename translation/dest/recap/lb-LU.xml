@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="hiUser" comment="%s is the title+username e.g. 'GM ABC' or simply ABC if there is no title">Moie(n) %s</string>
+	<string name="awaitQuestion" comment="Displayed while waiting for results">Wat hues du dëst Joer alle gemaach?</string>
+	<string name="initTitle">Wat fir ee Schachjoer fir dech!</string>
+	<string name="noGamesText">Du hues dëst Joer keng Partië gespillt.</string>
+	<string name="gamesYouWon" comment="%s is the number of games won">An du hues der %s gewonnen!</string>
+	<string name="gamesNextQuestion">Wat war néideg fir dat z\'erreechen?</string>
+	<string name="timeHowManyMoves">Wéi vill Zich hues du wärend där ganzer Zäit gemaach?</string>
+	<plurals name="nbMovesPlayed">
+		<item quantity="one">%s Zuch gemaach</item>
+		<item quantity="other">%s Zich gemaach</item>
+	</plurals>
+	<string name="movesOfWoodPushed" comment="%s is a weight in grams, kilograms, ounces or pounds">Domat häss de %s Holz beweegt!</string>
+	<string name="movesStandardPiecesWeight">Eng Standardfigur weit ronn 40 Gramm</string>
+	<plurals name="nbMoves">
+		<item quantity="one">%s Zuch</item>
+		<item quantity="other">%s Zich</item>
+	</plurals>
+	<plurals name="nbGrams">
+		<item quantity="one">%s Gramm</item>
+		<item quantity="other">%s Gramm</item>
+	</plurals>
+	<plurals name="nbKilograms">
+		<item quantity="one">%s Kilogramm</item>
+		<item quantity="other">%s Kilogramm</item>
+	</plurals>
+	<string name="firstMoveStats" comment="Subtitle to your most played move e.g. '1. e4'. %s is the number of games played and its percentage in parentheses. e.g. '50 (67%)'">ass den Zuch, mat deem s de %s vun denge Partië mat Wäiss ugefaangen hues</string>
+	<plurals name="puzzlesThanksVoting" comment="%s is the number of puzzles. It is also translated.">
+		<item quantity="one">Merci fir d\'Ofstëmme bei %s Aufgab.</item>
+		<item quantity="other">Merci fir d\'Ofstëmme bei %s Aufgaben.</item>
+	</plurals>
+	<string name="puzzlesHelpedTagging" comment="%s is a number e.g. 5">Du hues och gehollef der %s ze markéieren.</string>
+	<string name="sourcesTitle">Wou bass du un deng Partie komm?</string>
+	<string name="perfsTitle">Wat fir Kadenzen a Varianten hues du gespillt?</string>
+	<string name="malwareNoneLoaded" comment="%s is 0">%s Werbungen an Trackere gelueden</string>
+	<string name="malwareNoSell">Mir hunn deng perséinlech Donnéeën net verkaf</string>
+	<string name="malwareNoAbuse">Mir hunn däi Gerät net géint dech verwent</string>
+	<string name="lichessGamesPlayedIn" comment="%1$s is the number of games, %2$s is the year">%1$s Partien op Lichess gespillt am Joer %2$s</string>
+	<string name="lichessGamesOfThemYours" comment="%s is the percentage of games that are yours">%s dovunner waren deng.</string>
+	<string name="thanksTitle">Merci, dass de op Lichess spills!</string>
+	<string name="thanksHaveAGreat" comment="%s is the next year">Mir si frou, dass de hei bass, a wënschen e flott Joer %s!</string>
+	<string name="shareableSpentPlaying" comment="subtitle to the translated time they have spent playing">laang gespillt</string>
+	<string name="shareableMostPlayedOpponent">heefegste Géigner</string>
+	<string name="shareableFavouriteVariant">Liblingsvariant</string>
+	<string name="shareableFavouriteTimeControl">Liblingskadenz</string>
+	<plurals name="shareableNbPuzzlesSolved">
+		<item quantity="one">%s Aufgab geléist</item>
+		<item quantity="other">%s Aufgabe geléist</item>
+	</plurals>
+	<string name="recapReady" comment="%s is the year of the recap">Däi Réckbléck fir %s ass prett!</string>
+</resources>
