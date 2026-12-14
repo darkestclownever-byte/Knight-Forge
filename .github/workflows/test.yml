@@ -101,7 +101,28 @@ jobs:
           done
 
       - name: Analyze project source
-        run: flutter analyze
+        shell: bash
+        run: |
+          set -euo pipefail
+          analysis_log=$(mktemp)
+          trap 'rm -f "$analysis_log"' EXIT
+          set +e
+          flutter analyze >"$analysis_log" 2>&1
+          analysis_status=$?
+          set -e
+          cat "$analysis_log"
+          if ((analysis_status != 0)); then
+            python3 - "$analysis_log" <<'PY'
+          import pathlib
+          import sys
+
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          message = "\n".join(lines[-80:])[-1200:]
+          message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Flutter analyze::{message}")
+          PY
+          fi
+          exit "$analysis_status"
 
       # - name: Run riverpod lint
       #   run: dart run custom_lint
