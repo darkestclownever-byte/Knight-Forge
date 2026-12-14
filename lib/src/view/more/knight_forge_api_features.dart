@@ -71,8 +71,10 @@ class const KnightForgePuzzlesScreen({super.key}) extends ConsumerWidget {
       appBar: const PlatformAppBar(title: Text('Server puzzles')),
       body: RefreshIndicator(
         onRefresh: () async {
-          await ref.refresh(knightForgePuzzlesProvider.future);
-          await ref.refresh(knightForgeDailyPuzzleProvider.future);
+          await Future.wait([
+            ref.refresh(knightForgePuzzlesProvider.future),
+            ref.refresh(knightForgeDailyPuzzleProvider.future),
+          ]);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -276,7 +278,7 @@ class _KnightForgePuzzleDetailsState extends ConsumerState<KnightForgePuzzleDeta
               child: BoardThumbnail(
                 size: constraints.maxWidth.clamp(0.0, 400.0).toDouble(),
                 orientation: Side.white,
-                fen: fen as String,
+                fen: fen,
               ),
             ),
           ),
