@@ -72,28 +72,33 @@ jobs:
             find test -name "*.dart" -not \( -name "*.*freezed.dart" -o -name "*.*g.dart" \)
           )
           dart format "${dart_files[@]}" >/dev/null 2>&1
-          emit_chunks() {
-            local source="$1" prefix="$2" payload chunk_size total part offset chunk
-            payload=$(base64 -w0 "$source")
-            # GitHub caps an annotation's message at 4,096 characters. Keep the encoded
-            # payload below that limit so every chunk survives the check-run API.
-            chunk_size=4000
-            total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
-            for ((part = 0; part < total; part++)); do
-              offset=$((part * chunk_size))
-              chunk=${payload:offset:chunk_size}
-              printf '::notice file=%s,line=1,title=%s_%d_of_%d::%s:%d/%d:%s\n' \
-                "$source" "$prefix" "$((part + 1))" "$total" \
-                "$prefix" "$((part + 1))" "$total" "$chunk"
-            done
-          }
+          changed_files=()
           for source in "${dart_files[@]}"; do
             git diff --quiet -- "$source" && continue
-            emit_chunks "$source" FMT
+            changed_files+=("$source")
           done
           if ! git diff --quiet -- pubspec.lock; then
-            emit_chunks pubspec.lock LOCK
+            changed_files+=(pubspec.lock)
           fi
+          ((${#changed_files[@]} > 0)) || exit 0
+
+          archive=$(mktemp)
+          trap 'rm -f "$archive"' EXIT
+          tar -czf "$archive" -- "${changed_files[@]}"
+          payload=$(base64 -w0 "$archive")
+          # GitHub caps each annotation message at 4,096 characters and exposes only
+          # ten annotations per check run. Compress all changed files into one archive.
+          chunk_size=4000
+          total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
+          if ((total > 10)); then
+            echo "::error title=Repair archive too large::Compressed repair archive needs $total annotations (maximum 10)."
+            exit 1
+          fi
+          for ((part = 0; part < total; part++)); do
+            offset=$((part * chunk_size))
+            chunk=${payload:offset:chunk_size}
+            printf '::notice file=.github/workflows/test.yml,line=1,title=FMT_ARCHIVE_%d_of_%d::ARCHIVE:%d/%d:%s\n' "$((part + 1))" "$total" "$((part + 1))" "$total" "$chunk"
+          done
 
       - name: Analyze project source
         run: flutter analyze
