@@ -47,11 +47,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDQI6NZ5CM8xpuq9jfM0-D4Tq6fYfsaSh0',
-    appId: '1:974101866555:android:91f3475b526b436bb8541e',
-    messagingSenderId: '974101866555',
-    projectId: 'lichessv2',
-    storageBucket: 'lichessv2.appspot.com',
+    apiKey: 'AIzaSyBtD_QrIfYKNH_uHlfAZEEWWBkFLLSLuXI',
+    appId: '1:1081708046605:android:5ef2ea03e955f925156844',
+    messagingSenderId: '1081708046605',
+    projectId: 'knight-forge',
+    storageBucket: 'knight-forge.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

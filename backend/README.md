@@ -34,19 +34,15 @@ example Caddy or Nginx) before exposing it publicly. The database defaults to
 
 ## Manual VPS deployment
 
-`.github/workflows/deploy_personal_api.yml` deploys the exact commit selected in GitHub Actions to
-an Ubuntu/Debian server over SSH. It uses repository secrets `FIREBASE_PROJECT_ID`,
-`KNIGHTFORGE_API_BASE_URL`, `SERVER_HOST`, `SERVER_PORT`, `SERVER_USER`, and
-`SERVER_SSH_PRIVATE_KEY`. It also requires `SERVER_SSH_KNOWN_HOSTS` as a repository secret or
-variable: add the server's verified `known_hosts` entry. The workflow refuses to disable SSH
-host-key checking. Use an unencrypted, dedicated deploy key for `SERVER_SSH_PRIVATE_KEY`.
-
-The SSH user must have passwordless sudo for the installer. The workflow installs Node 24, the API
-as a systemd service, Nginx, and Certbot; `KNIGHTFORGE_API_BASE_URL` must be an HTTPS DNS origin
-pointing to the VPS, and inbound ports 80/443 must reach it for certificate issuance. It does not
-need a Firebase service-account key for ID-token verification. It does not configure DNS or a
-cloud-provider firewall. Run the workflow only after the deployment workflow is available on the
-default branch, then select the commit/branch you intend to deploy.
+Deploy directly from a trusted workstation over SSH; do not run the GitHub Actions deployment
+workflow. The command sequence in
+[`docs/knight_forge_android.md`](../docs/knight_forge_android.md#manual-vps-deployment-powershell)
+packages the backend without `.env`, data, or `node_modules`, uploads it to the VPS, and runs
+`backend/deploy/install-ubuntu.sh` with
+`FIREBASE_PROJECT_ID=knight-forge`. The SSH account needs passwordless `sudo`; the API DNS name
+must point to the server and inbound ports 80/443 must be open for Nginx/Certbot. The installer
+replaces the service's app code/configuration but preserves `/var/lib/knight-forge-api` database
+data. Firebase ID-token verification needs no service-account key.
 
 ## Endpoints in this milestone
 
@@ -94,11 +90,22 @@ npm test
 This is a **first backend milestone**, not the complete online chess service. Tournament creation
 and registration are implemented, but pairings, rounds, standings, and connecting participants to
 live games still need the Firebase game service. Studies currently store a PGN document; shared
-live editing and chapters are future work. The mobile client has not yet been switched from its
-current Lichess API contracts to these endpoints.
+live editing and chapters are future work.
 
-The selected Firebase-side features (live/correspondence games, accounts, friends/community, and
-push notifications) also need their own Firebase Auth/Firestore rules and trusted game/notification
-logic. Firestore is data storage, not a substitute for those server-side checks. The app's current
-Firebase files point to the upstream Lichess project; do not use them for Knight Forge. Replace
-those with your own Firebase project configuration before enabling Firebase features.
+The Android app has a separate Knight Forge account with Email/Password and Google sign-in,
+including provider linking on the same Firebase UID, an owner-only Firestore profile, and a client
+for this API's puzzle, tournament-registration, and PGN-study endpoints. This is separate from the
+app's existing Lichess OAuth session. The Android
+Firebase app is configured for project `knight-forge` and package
+`com.ultrahacker.knightforge`; the iOS Firebase options remain upstream and are out of scope.
+
+The app's Firestore rules are deliberately deny-by-default except for each signed-in user's own
+`users/{uid}` profile. Deploy those rules before using the profile screen, and enable both
+Email/Password and Google under Firebase Authentication. No friend/community, game, or push-
+notification collections are open in Firestore yet. Live/correspondence games, friends/community,
+and push delivery still need trusted server-side game and notification logic; Firestore is not a
+substitute for those checks.
+
+Tournament pairings, rounds, standings, and live games are not part of this API milestone. Studies
+are owner-controlled PGN documents; collaborative editing and chapters are not supported. The
+Android screens state these limitations and do not claim those capabilities.

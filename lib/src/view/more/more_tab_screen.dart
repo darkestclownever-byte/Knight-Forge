@@ -7,6 +7,7 @@ import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/board_editor/board_vision.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/knight_forge_account.dart';
 import 'package:lichess_mobile/src/model/message/message_repository.dart';
 import 'package:lichess_mobile/src/model/team/team_providers.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -22,6 +23,8 @@ import 'package:lichess_mobile/src/view/clock/clock_tool_screen.dart';
 import 'package:lichess_mobile/src/view/explorer/opening_explorer_screen.dart';
 import 'package:lichess_mobile/src/view/message/contacts_screen.dart';
 import 'package:lichess_mobile/src/view/more/import_pgn_screen.dart';
+import 'package:lichess_mobile/src/view/more/knight_forge_account_screen.dart';
+import 'package:lichess_mobile/src/view/more/knight_forge_api_screen.dart';
 import 'package:lichess_mobile/src/view/relation/friend_screen.dart';
 import 'package:lichess_mobile/src/view/settings/settings_screen.dart';
 import 'package:lichess_mobile/src/view/team/team_updates_screen.dart';
@@ -168,6 +171,30 @@ class const _Body() extends ConsumerWidget {
               ),
             ],
           ),
+          if (Theme.of(context).platform == TargetPlatform.android &&
+              ref.watch(knightForgeFirebaseAuthProvider) != null)
+            ListSection(
+              header: const SettingsSectionTitle('KNIGHT FORGE'),
+              hasLeading: true,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: const Text('Knight Forge account'),
+                  subtitle: const Text('Firebase Auth and your cloud profile'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.of(context).pushHidingTabBar(KnightForgeAccountScreen.buildRoute()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: const Text('Personal server'),
+                  subtitle: const Text('Puzzles, tournaments and PGN studies'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.of(context).pushHidingTabBar(KnightForgeApiScreen.buildRoute()),
+                ),
+              ],
+            ),
           ListSection(
             header: SettingsSectionTitle(context.l10n.community),
             hasLeading: true,
