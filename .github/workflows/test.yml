@@ -86,8 +86,8 @@ jobs:
           trap 'rm -f "$archive"' EXIT
           tar -czf "$archive" -- "${changed_files[@]}"
           payload=$(base64 -w0 "$archive")
-          # GitHub caps each annotation message at 4,096 characters and exposes only
-          # ten annotations per check run. Compress all changed files into one archive.
+          # GitHub caps each annotation message at 4,096 characters. Our last check run
+          # surfaced only ten notices, so compress all changed files into one archive.
           chunk_size=4000
           total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
           if ((total > 10)); then

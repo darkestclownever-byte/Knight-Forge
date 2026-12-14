@@ -58,9 +58,9 @@ class const KnightForgeApiScreen({super.key}) extends ConsumerWidget {
                     title: const Text('Server puzzles'),
                     subtitle: const Text('Browse the imported set and submit attempts'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushHidingTabBar(KnightForgePuzzlesScreen.buildRoute()),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushHidingTabBar(KnightForgePuzzlesScreen.buildRoute()),
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
@@ -68,9 +68,9 @@ class const KnightForgeApiScreen({super.key}) extends ConsumerWidget {
                     title: const Text('Tournaments'),
                     subtitle: const Text('Create events and register players'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushHidingTabBar(KnightForgeTournamentsScreen.buildRoute()),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushHidingTabBar(KnightForgeTournamentsScreen.buildRoute()),
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
@@ -78,9 +78,9 @@ class const KnightForgeApiScreen({super.key}) extends ConsumerWidget {
                     title: const Text('PGN studies'),
                     subtitle: const Text('Create and share PGN documents'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushHidingTabBar(KnightForgeStudiesScreen.buildRoute()),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushHidingTabBar(KnightForgeStudiesScreen.buildRoute()),
                   ),
                 ],
               ),
@@ -110,25 +110,25 @@ class const KnightForgeApiScreen({super.key}) extends ConsumerWidget {
                           leading: const Icon(Icons.extension_outlined),
                           title: const Text('Puzzles available'),
                           trailing: Text('${value.puzzleCount}'),
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pushHidingTabBar(KnightForgePuzzlesScreen.buildRoute()),
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pushHidingTabBar(KnightForgePuzzlesScreen.buildRoute()),
                         ),
                         ListTile(
                           leading: const Icon(Icons.emoji_events_outlined),
                           title: const Text('Open tournaments'),
                           trailing: Text('${value.openTournamentCount}'),
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pushHidingTabBar(KnightForgeTournamentsScreen.buildRoute()),
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pushHidingTabBar(KnightForgeTournamentsScreen.buildRoute()),
                         ),
                         ListTile(
                           leading: const Icon(Icons.menu_book_outlined),
                           title: const Text('Visible PGN studies'),
                           trailing: Text('${value.visibleStudyCount}'),
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pushHidingTabBar(KnightForgeStudiesScreen.buildRoute()),
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pushHidingTabBar(KnightForgeStudiesScreen.buildRoute()),
                         ),
                       ],
                     ),

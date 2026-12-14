@@ -43,8 +43,7 @@ String _authErrorMessage(FirebaseAuthException error) {
     'requires-recent-login' => 'Sign in again before changing your sign-in methods.',
     'weak-password' => 'Choose a stronger password (at least 6 characters).',
     'too-many-requests' => 'Too many attempts. Wait a little and try again.',
-    'operation-not-allowed' =>
-      'Enable Email/Password and Google in Firebase Authentication.',
+    'operation-not-allowed' => 'Enable Email/Password and Google in Firebase Authentication.',
     _ => error.message ?? 'Could not sign in to Knight Forge.',
   };
 }

@@ -95,9 +95,9 @@ class const KnightForgePuzzlesScreen({super.key}) extends ConsumerWidget {
                     leading: const Icon(Icons.lock_outline),
                     title: const Text('Sign in to see your progress'),
                     subtitle: Text(error.toString()),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushHidingTabBar(KnightForgeAccountScreen.buildRoute()),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushHidingTabBar(KnightForgeAccountScreen.buildRoute()),
                   ),
                   _ => const LinearProgressIndicator(),
                 },
@@ -149,9 +149,8 @@ class const KnightForgePuzzlesScreen({super.key}) extends ConsumerWidget {
                               onTap: () {
                                 final id = puzzle['id'];
                                 if (id is String) {
-                                  Navigator.of(
-                                    context,
-                                  ).pushHidingTabBar(KnightForgePuzzleScreen.buildRoute(id));
+                                  Navigator.of(context)
+                                      .pushHidingTabBar(KnightForgePuzzleScreen.buildRoute(id));
                                 }
                               },
                             ),
@@ -197,11 +196,8 @@ class const KnightForgePuzzleScreen({required this.puzzleId, super.key}) extends
   }
 }
 
-class const KnightForgePuzzleDetails({
-  required this.puzzleId,
-  required this.puzzle,
-  super.key,
-}) extends ConsumerStatefulWidget {
+class const KnightForgePuzzleDetails({required this.puzzleId, required this.puzzle, super.key})
+    extends ConsumerStatefulWidget {
   final String puzzleId;
   final Map<String, dynamic> puzzle;
 
@@ -453,11 +449,11 @@ class _KnightForgeTournamentsScreenState extends ConsumerState<KnightForgeTourna
 }
 
 class const KnightForgeTournamentTile({
-    required this.tournament,
-    required this.joining,
-    required this.onJoin,
-    super.key,
-  }) extends StatelessWidget {
+  required this.tournament,
+  required this.joining,
+  required this.onJoin,
+  super.key,
+}) extends StatelessWidget {
   final Map<String, dynamic> tournament;
   final bool joining;
   final VoidCallback onJoin;
@@ -700,9 +696,8 @@ class const KnightForgeStudiesScreen({super.key}) extends ConsumerWidget {
                 await Navigator.of(context).pushHidingTabBar(KnightForgeAccountScreen.buildRoute());
                 return;
               }
-              await Navigator.of(
-                context,
-              ).pushHidingTabBar(KnightForgeStudyCreateScreen.buildRoute());
+              await Navigator.of(context)
+                  .pushHidingTabBar(KnightForgeStudyCreateScreen.buildRoute());
               ref.invalidate(knightForgeStudiesProvider);
             },
             icon: const Icon(Icons.add),
@@ -743,9 +738,8 @@ class const KnightForgeStudiesScreen({super.key}) extends ConsumerWidget {
                               onTap: () {
                                 final id = study['id'];
                                 if (id is String) {
-                                  Navigator.of(
-                                    context,
-                                  ).pushHidingTabBar(KnightForgeStudyScreen.buildRoute(id));
+                                  Navigator.of(context)
+                                      .pushHidingTabBar(KnightForgeStudyScreen.buildRoute(id));
                                 }
                               },
                             ),
