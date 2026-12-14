@@ -75,7 +75,9 @@ jobs:
           emit_chunks() {
             local source="$1" prefix="$2" payload chunk_size total part offset chunk
             payload=$(base64 -w0 "$source")
-            chunk_size=30000
+            # GitHub caps an annotation's message at 4,096 characters. Keep the encoded
+            # payload below that limit so every chunk survives the check-run API.
+            chunk_size=4000
             total=$(( (${#payload} + chunk_size - 1) / chunk_size ))
             for ((part = 0; part < total; part++)); do
               offset=$((part * chunk_size))
