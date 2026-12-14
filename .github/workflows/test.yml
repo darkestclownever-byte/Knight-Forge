@@ -112,6 +112,18 @@ jobs:
           set -e
           cat "$analysis_log"
           if ((analysis_status != 0)); then
+            compressed_log=$(gzip -c "$analysis_log" | base64 -w0)
+            chunk_size=4000
+            total=$(( (${#compressed_log} + chunk_size - 1) / chunk_size ))
+            if ((total <= 10)); then
+              for ((part = 0; part < total; part++)); do
+                offset=$((part * chunk_size))
+                chunk=${compressed_log:offset:chunk_size}
+                printf '::notice file=.github/workflows/test.yml,line=1,title=ANALYZE_LOG_%d_of_%d::ANALYZE:%d/%d:%s\n' "$((part + 1))" "$total" "$((part + 1))" "$total" "$chunk"
+              done
+            else
+              echo "::error title=Analyzer log too large::Compressed analyzer log needs $total annotations (maximum 10)."
+            fi
             python3 - "$analysis_log" <<'PY'
           import pathlib
           import sys
