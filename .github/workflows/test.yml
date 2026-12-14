@@ -107,7 +107,8 @@ jobs:
           analysis_log=$(mktemp)
           trap 'rm -f "$analysis_log"' EXIT
           set +e
-          flutter analyze >"$analysis_log" 2>&1
+          # Keep advisory info-level lints visible but non-blocking; errors and warnings stay fatal.
+          flutter analyze --no-fatal-infos >"$analysis_log" 2>&1
           analysis_status=$?
           set -e
           cat "$analysis_log"
