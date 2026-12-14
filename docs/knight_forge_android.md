@@ -85,6 +85,29 @@ Run `npm --prefix backend test` before deployment. The final command should repo
 `ssh $Target 'sudo systemctl status knightforge-api --no-pager'`. Do not use the GitHub Actions deploy
 workflow; the procedure above is manual.
 
+## Android Studio and Gradle wrapper
+
+The Android project includes the Gradle 9.5.1 wrapper. In Android Studio, set **Settings → Build,
+Execution, Deployment → Build Tools → Gradle → Gradle JDK** to **Embedded JDK** (JDK 21), then sync
+using **File → Sync Project with Gradle Files**. Open the repository root for Flutter work; open
+`android/` as a Gradle project when you need to work directly on the native Android module.
+
+To verify the wrapper from Android Studio's terminal on Windows PowerShell:
+
+```powershell
+cd android
+.\gradlew.bat --version
+.\gradlew.bat tasks
+```
+
+On macOS/Linux, use `./gradlew` from the `android/` directory:
+
+```sh
+cd android
+./gradlew --version
+./gradlew tasks
+```
+
 ## Local Android build and checks
 
 After adding/changing Firebase dependencies, refresh the Flutter lockfile and validate the client
