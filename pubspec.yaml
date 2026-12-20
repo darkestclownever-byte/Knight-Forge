@@ -68,7 +68,7 @@ dependencies:
   logging: ^1.3.0
   material_color_utilities: ^0.13.0
   material_symbols_icons: ^4.2960.0
-  material_ui: ^1.10.0
+  material_ui: ^1.14.0
   meta: ^1.19.0
   multistockfish: ^0.7.0
   objective_c: ^9.6.0
